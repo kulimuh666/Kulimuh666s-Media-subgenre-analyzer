@@ -305,9 +305,9 @@ def _update_counters() -> None:
 
 # ── Audio file discovery (from direct_analyzer.py logic) ────────────────
 
-SUPPORTED_EXTENSIONS = {'.mp3', '.flac', '.m4a', '.mp4', '.aac', '.ogg', '.opus', '.mkv'}
-VIDEO_EXTS = {'.mp4', '.mkv'}
-MATROSKA_EXTS = {'.mkv'}
+SUPPORTED_EXTENSIONS = {'.mp3', '.flac', '.m4a', '.mp4', '.aac', '.ogg', '.opus', '.mkv', '.webm'}
+VIDEO_EXTS = {'.mp4', '.mkv', '.webm'}
+MATROSKA_EXTS = {'.mkv', '.webm'}
 # YouTube/Stacher schreibt die Kategorie ins Genre. Das ist kein Musik-Genre
 # und darf Video nicht aus der Query oder aus "Neue Daten laden" werfen.
 YOUTUBE_CATEGORIES = {
@@ -440,7 +440,7 @@ def tag_support(filepath: str) -> Optional[str]:
         return f"Format {suffix or 'ohne Endung'} wird nicht unterstützt"
     if suffix in MATROSKA_EXTS:
         if not _ff_bin("ffprobe") or not _ff_bin("ffmpeg"):
-            return "ffmpeg/ffprobe fehlt, MKV kann nicht gelesen werden"
+            return "ffmpeg/ffprobe fehlt, MKV/WebM kann nicht gelesen werden"
         return None
     if not mutagen_ready():
         return "mutagen not available"
@@ -1020,7 +1020,7 @@ def write_configured_tag(filepath: str, text: str, kind: str) -> tuple[bool, Opt
     if suffix in MATROSKA_EXTS:
         stored = custom if key == "custom" else MATROSKA_KEYS.get(key)
         if not stored:
-            return False, f"MKV unterstützt Tag {key} nicht"
+            return False, f"MKV/WebM unterstützt Tag {key} nicht"
         return _write_matroska_meta(Path(filepath), {stored: text})
     if not mutagen_ready():
         return False, "mutagen not available"
@@ -2373,7 +2373,7 @@ class VDJHandler(BaseHTTPRequestHandler):
             '.mp3': 'audio/mpeg', '.flac': 'audio/flac',
             '.m4a': 'audio/mp4', '.mp4': 'audio/mp4', '.aac': 'audio/aac',
             '.ogg': 'audio/ogg', '.opus': 'audio/ogg',
-            '.mkv': 'video/x-matroska',
+            '.mkv': 'video/x-matroska', '.webm': 'video/webm',
         }[Path(fp).suffix.lower()]
         size = Path(fp).stat().st_size
         start, end = 0, size - 1
