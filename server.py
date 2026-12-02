@@ -25,6 +25,7 @@ import re
 import io
 import zipfile
 import ctypes
+import shutil
 import subprocess
 import sys
 import threading
@@ -304,7 +305,98 @@ def _update_counters() -> None:
 
 # ── Audio file discovery (from direct_analyzer.py logic) ────────────────
 
-SUPPORTED_EXTENSIONS = {'.mp3', '.flac', '.m4a', '.mp4', '.aac', '.ogg', '.opus'}
+SUPPORTED_EXTENSIONS = {'.mp3', '.flac', '.m4a', '.mp4', '.aac', '.ogg', '.opus', '.mkv'}
+VIDEO_EXTS = {'.mp4', '.mkv'}
+MATROSKA_EXTS = {'.mkv'}
+# YouTube/Stacher schreibt die Kategorie ins Genre. Das ist kein Musik-Genre
+# und darf Video nicht aus der Query oder aus "Neue Daten laden" werfen.
+YOUTUBE_CATEGORIES = {
+    "film & animation", "autos & vehicles", "music", "pets & animals", "sports",
+    "short movies", "travel & events", "gaming", "videoblogging", "people & blogs",
+    "comedy", "entertainment", "news & politics", "howto & style", "education",
+    "science & technology", "nonprofits & activism", "movies", "anime/animation",
+    "action/adventure", "classics", "documentary", "drama", "family", "foreign",
+    "horror", "sci-fi/fantasy", "thriller", "shorts", "shows", "trailers",
+}
+MATROSKA_KEYS = {
+    "composer": "composer",
+    "genre": "genre",
+    "artist": "artist",
+    "albumartist": "album_artist",
+    "conductor": "conductor",
+    "title": "title",
+    "group": "grouping",
+    "album": "album",
+}
+
+
+def _ff_bin(name: str) -> str:
+    found = shutil.which(name) or shutil.which(f"{name}.exe")
+    if found:
+        return found
+    root = Path(os.environ.get("LOCALAPPDATA", "")) / "hermes" / "tools"
+    if root.is_dir():
+        matches = sorted(root.glob(f"ffmpeg*/bin/{name}.exe"))
+        if matches:
+            return str(matches[-1])
+    return ""
+
+
+def _youtube_category(genre: str) -> bool:
+    return (genre or "").strip().casefold() in YOUTUBE_CATEGORIES
+
+
+def _blank_youtube_genre(tags: dict, suffix: str) -> None:
+    if suffix in VIDEO_EXTS and _youtube_category(tags.get("genre", "")):
+        tags["genre"] = ""
+
+
+def _probe_tags(path: Path) -> dict:
+    exe = _ff_bin("ffprobe")
+    if not exe:
+        return {}
+    try:
+        proc = subprocess.run(
+            [exe, "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        raw = (json.loads(proc.stdout or "{}").get("format") or {}).get("tags") or {}
+    except Exception as exc:
+        logger.warning(f"ffprobe {path.name}: {exc}")
+        return {}
+    return {str(k).lower(): str(v).strip() for k, v in raw.items() if v is not None}
+
+
+def _tag_value(tags: dict, *names: str) -> str:
+    for name in names:
+        val = tags.get(name.lower())
+        if val:
+            return val
+    return ""
+
+
+def _write_matroska_meta(path: Path, updates: dict) -> tuple:
+    exe = _ff_bin("ffmpeg")
+    if not exe:
+        return False, "ffmpeg fehlt"
+    tmp = path.with_name(path.stem + ".tagtmp" + path.suffix)
+    cmd = [exe, "-y", "-i", str(path), "-map", "0", "-c", "copy", "-map_metadata", "0"]
+    for key, value in updates.items():
+        cmd.extend(["-metadata", f"{key}={value}"])
+    cmd.append(str(tmp))
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        if proc.returncode != 0 or not tmp.is_file() or tmp.stat().st_size < 1024:
+            err = (proc.stderr or proc.stdout or "ffmpeg failed")[-400:]
+            tmp.unlink(missing_ok=True)
+            return False, err
+        os.replace(tmp, path)
+        return True, None
+    except Exception as exc:
+        tmp.unlink(missing_ok=True)
+        return False, str(exc)
 
 
 def list_audio_paths(root_dir: str) -> List[str]:
@@ -346,6 +438,10 @@ def tag_support(filepath: str) -> Optional[str]:
     suffix = Path(filepath).suffix.lower()
     if suffix not in SUPPORTED_EXTENSIONS:
         return f"Format {suffix or 'ohne Endung'} wird nicht unterstützt"
+    if suffix in MATROSKA_EXTS:
+        if not _ff_bin("ffprobe") or not _ff_bin("ffmpeg"):
+            return "ffmpeg/ffprobe fehlt, MKV kann nicht gelesen werden"
+        return None
     if not mutagen_ready():
         return "mutagen not available"
     try:
@@ -430,7 +526,7 @@ def read_tags(filepath: str) -> Dict[str, Any]:
         'filepath': filepath,
     }
 
-    if not mutagen_ready():
+    if not mutagen_ready() and Path(filepath).suffix.lower() not in MATROSKA_EXTS:
         return tags
 
     try:
@@ -438,7 +534,14 @@ def read_tags(filepath: str) -> Dict[str, Any]:
         suffix = p.suffix.lower()
 
         audio = None
-        if suffix == '.mp3' and MP3:
+        if suffix in MATROSKA_EXTS:
+            probed = _probe_tags(p)
+            tags["title"] = _tag_value(probed, "title")
+            tags["artist"] = _tag_value(probed, "artist")
+            tags["genre"] = _tag_value(probed, "genre")
+            tags["date"] = _tag_value(probed, "date", "year")
+            tags["composer"] = _tag_value(probed, "composer")
+        elif suffix == '.mp3' and MP3:
             audio = MP3(str(p), ID3=EasyID3)
         elif suffix == '.flac' and FLAC:
             audio = FLAC(str(p))
@@ -449,26 +552,28 @@ def read_tags(filepath: str) -> Dict[str, Any]:
         elif suffix == '.opus' and OggOpus:
             audio = OggOpus(str(p))
 
-        if not audio:
+        if not audio and suffix not in MATROSKA_EXTS:
+            _blank_youtube_genre(tags, suffix)
             return tags
 
-        key_map = {
-            'genre': '\xa9gen',
-            'artist': '\xa9ART',
-            'title': '\xa9nam',
-            'composer': '\xa9wrt',
-            'date': '\xa9day',
-        } if suffix in ('.m4a', '.aac', '.mp4') else {}
+        if audio:
+            key_map = {
+                'genre': '\xa9gen',
+                'artist': '\xa9ART',
+                'title': '\xa9nam',
+                'composer': '\xa9wrt',
+                'date': '\xa9day',
+            } if suffix in ('.m4a', '.aac', '.mp4') else {}
 
-        for key in ('genre', 'artist', 'title', 'composer', 'date'):
-            try:
-                stored = key_map.get(key, key)
-                val = str(audio.get(stored, [''])[0] or '')
-                tags[key] = val
-            except (IndexError, KeyError, TypeError):
-                pass
+            for key in ('genre', 'artist', 'title', 'composer', 'date'):
+                try:
+                    stored = key_map.get(key, key)
+                    val = str(audio.get(stored, [''])[0] or '')
+                    tags[key] = val
+                except (IndexError, KeyError, TypeError):
+                    pass
 
-        if suffix == '.mp3' and not (tags['artist'] and tags['title']):
+        if audio and suffix == '.mp3' and not (tags['artist'] and tags['title']):
             try:
                 from mutagen.id3 import ID3
                 raw = ID3(str(p))
@@ -480,7 +585,7 @@ def read_tags(filepath: str) -> Dict[str, Any]:
                     tags['title'] = str(frame.text[0]).strip() if frame and frame.text else ''
             except Exception:
                 pass
-        elif suffix in ('.flac', '.ogg', '.opus') and not (tags['artist'] and tags['title']):
+        elif audio and suffix in ('.flac', '.ogg', '.opus') and not (tags['artist'] and tags['title']):
             if not tags['artist']:
                 tags['artist'] = str(audio.get('ARTIST', audio.get('albumartist', ['']) or [''])[0] or '')
             if not tags['title']:
@@ -492,7 +597,8 @@ def read_tags(filepath: str) -> Dict[str, Any]:
     user1, album = read_extra_tags(filepath)
     tags['user1'] = user1
     tags['albumartist'] = album
-    tags['composer'] = read_configured_tag(filepath, "subgenre")
+    tags['composer'] = read_configured_tag(filepath, "subgenre") or tags.get("composer", "")
+    _blank_youtube_genre(tags, Path(filepath).suffix.lower())
     return tags
 
 
@@ -711,6 +817,12 @@ def write_year_tag(filepath: str, year: Any) -> tuple[bool, Optional[str]]:
         p = Path(filepath)
         suffix = p.suffix.lower()
 
+        if suffix in MATROSKA_EXTS:
+            existing = _tag_value(_probe_tags(p), "date", "year")
+            if existing:
+                return False, "year already set"
+            return _write_matroska_meta(p, {"date": year_str})
+
         if suffix == '.mp3':
             from mutagen.id3 import ID3, ID3NoHeaderError, TDRC
             try:
@@ -763,6 +875,9 @@ def write_genre_tag(filepath: str, genre: str) -> tuple[bool, Optional[str]]:
     try:
         p = Path(filepath)
         suffix = p.suffix.lower()
+
+        if suffix in MATROSKA_EXTS:
+            return _write_matroska_meta(p, {"genre": genre})
 
         if suffix == '.mp3':
             from mutagen.id3 import ID3, ID3NoHeaderError, TCON
@@ -832,6 +947,14 @@ def read_configured_tag(filepath: str, kind: str) -> str:
     try:
         p = Path(filepath)
         suffix = p.suffix.lower()
+        if suffix in MATROSKA_EXTS:
+            probed = _probe_tags(p)
+            if key == "custom":
+                return _tag_value(probed, custom.lower(), custom)
+            stored = MATROSKA_KEYS.get(key)
+            if not stored:
+                return ""
+            return _tag_value(probed, stored, stored.replace("_", ""))
         if suffix == ".mp3" and MP3:
             if key == "custom":
                 from mutagen.id3 import ID3, ID3NoHeaderError
@@ -893,6 +1016,12 @@ def write_configured_tag(filepath: str, text: str, kind: str) -> tuple[bool, Opt
     """Write subgenres or instruments to the configured tag of the file."""
     key, custom = configured_tag(kind)
     text = str(text or "").strip()
+    suffix = Path(filepath).suffix.lower()
+    if suffix in MATROSKA_EXTS:
+        stored = custom if key == "custom" else MATROSKA_KEYS.get(key)
+        if not stored:
+            return False, f"MKV unterstützt Tag {key} nicht"
+        return _write_matroska_meta(Path(filepath), {stored: text})
     if not mutagen_ready():
         return False, "mutagen not available"
     try:
@@ -1028,6 +1157,8 @@ def read_extra_tags(filepath: str) -> tuple[str, str]:
             raw = audio.get("----:com.apple.iTunes:User1")
             if raw:
                 user1 = raw[0].decode("utf-8", "replace").strip()
+        elif suffix in MATROSKA_EXTS:
+            user1 = _tag_value(_probe_tags(p), "user1")
     except Exception as exc:
         logger.warning(f"read_extra_tags {filepath}: {exc}")
     return user1, read_configured_tag(filepath, "instrument")
@@ -1062,6 +1193,8 @@ def write_user1_tag(filepath: str, text: str) -> tuple[bool, Optional[str]]:
                 audio.pop("----:com.apple.iTunes:User1", None)
             audio.save()
             return True, None
+        elif suffix in MATROSKA_EXTS:
+            return _write_matroska_meta(p, {"user1": text})
         else:
             return False, "unsupported format"
         if text:
@@ -2240,6 +2373,7 @@ class VDJHandler(BaseHTTPRequestHandler):
             '.mp3': 'audio/mpeg', '.flac': 'audio/flac',
             '.m4a': 'audio/mp4', '.mp4': 'audio/mp4', '.aac': 'audio/aac',
             '.ogg': 'audio/ogg', '.opus': 'audio/ogg',
+            '.mkv': 'video/x-matroska',
         }[Path(fp).suffix.lower()]
         size = Path(fp).stat().st_size
         start, end = 0, size - 1
