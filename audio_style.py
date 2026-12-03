@@ -286,7 +286,8 @@ def merge_ranked(*groups):
     return sorted(((score, name) for name, score in best.items()), reverse=True)
 
 
-def instrument_tags(bands):
+def instrument_result(bands):
+    """Returns dict: user1 (text) + scores (top-8 ranked, for confidence/logging)."""
     classes = json.loads(JAMENDO_LABELS.read_text(encoding="utf-8"))["classes"]
     skip = {"beat", "computer"}
     generic = {"drums", "synthesizer", "drummachine", "bass", "percussion", "sampler", "keyboard", "pad"}
@@ -305,6 +306,36 @@ def instrument_tags(bands):
         "drummachine": "Drum Machine",
         "doublebass": "Double Bass",
         "pipeorgan": "Pipe Organ",
+        "harmonica": "Harmonica",
+        "violin": "Violin",
+        "viola": "Viola",
+        "cello": "Cello",
+        "strings": "Strings",
+        "trombone": "Trombone",
+        "trumpet": "Trumpet",
+        "flute": "Flute",
+        "clarinet": "Clarinet",
+        "oboe": "Oboe",
+        "saxophone": "Saxophone",
+        "accordion": "Accordion",
+        "harp": "Harp",
+        "bell": "Bell",
+        "bongo": "Bongo",
+        "voice": "Voice",
+        "orchestra": "Orchestra",
+        "brass": "Brass",
+        "horn": "Horn",
+        "organ": "Organ",
+        "pad": "Pad",
+        "rhodes": "Rhodes",
+        "sampler": "Sampler",
+        "synthesizer": "Synthesizer",
+        "keyboard": "Keyboard",
+        "piano": "Piano",
+        "drums": "Drums",
+        "percussion": "Percussion",
+        "bass": "Bass",
+        "guitar": "Guitar",
     }
     chunks = patches(bands)
     eff = session(MODEL)
@@ -319,8 +350,9 @@ def instrument_tags(bands):
         raw = head.run(["activations"], {head.get_inputs()[0].name: emb[start:start + 16]})[0]
         parts.append(raw.reshape(raw.shape[0], -1)[:, :len(classes)])
     mat = np.concatenate(parts, axis=0)
-    keep = max(1, int(np.ceil(mat.shape[0] * 0.25)))
-    robust = np.partition(mat, mat.shape[0] - keep, axis=0)[-keep:].mean(axis=0)
+    # Median over patches: robust gegen die Ausreißer. Gesamt-Mean ist sehr früh
+    # von schlechten Patches gedrückt (Spitzen dominieren).
+    robust = np.median(mat, axis=0)
     ranked = sorted(
         ((float(robust[i]), classes[i]) for i in range(min(len(classes), robust.size)) if classes[i] not in skip),
         reverse=True,
@@ -332,7 +364,14 @@ def instrument_tags(bands):
     labels = []
     for _, name in chosen:
         labels.append(pretty[name] if name in pretty else name[:1].upper() + name[1:])
-    return ", ".join(labels)
+    scores = [{"name": name, "score": round(score, 3)} for score, name in ranked[:8]]
+    return {"user1": ", ".join(labels), "scores": scores}
+
+
+def instrument_tags(bands):
+    return instrument_result(bands)["user1"]
+
+
 
 
 def predict(path, model="effnet"):
@@ -353,7 +392,8 @@ def predict(path, model="effnet"):
     audio = load_audio(path)
     bands = mels(audio)
     if model == "mtt":
-        return {"subgenres": "", "einordnung": "", "jahr": None, "user1": instrument_tags(bands), "model": "jamendo"}
+        intr = instrument_result(bands)
+        return {"subgenres": "", "einordnung": "", "jahr": None, "user1": intr["user1"], "model": "jamendo", "scores": intr["scores"]}
     groups = []
     if model in ("effnet", "both"):
         groups.append(effnet_ranked(bands))
@@ -365,7 +405,7 @@ def predict(path, model="effnet"):
         "subgenres": " / ".join(kept),
         "einordnung": "",
         "jahr": None,
-        "user1": instrument_tags(bands),
+        "user1": instrument_result(bands)["user1"],
         "model": model,
         "scores": [{"name": name, "score": round(score, 3)} for score, name in ranked[:8]],
     }

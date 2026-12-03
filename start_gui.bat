@@ -1,9 +1,9 @@
 @echo off
-title Kulimuh666's Media Subgenre Analyzer V.0052
+title Kulimuh666's Media Subgenre Analyzer V.0053
 cd /d "%~dp0"
 
 echo ========================================
-echo  Kulimuh666's Media Subgenre Analyzer V.0052
+echo  Kulimuh666's Media Subgenre Analyzer V.0053
 echo ========================================
 echo.
 
