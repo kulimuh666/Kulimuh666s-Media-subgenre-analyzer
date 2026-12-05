@@ -19,6 +19,13 @@
   <h1>Versionen</h1>
   <p>Jede Änderung bekommt eine neue Nummer. Die aktuelle steht in <code>VERSION</code> und in der Überschrift.</p>
 
+  <h2>V.0054</h2>
+  <ul>
+    <li>Instrumente: Gitarre und andere spezifische Klassen werden auf der MusiCNN-Mel erkannt, auf der das Modell trainiert wurde. Die bisherige Mel hat eine echte Gitarre unter 0,25 gedrückt.</li>
+    <li>Instrumente: Synthesizer, Bass und Drums bleiben auf der bisherigen Mel, damit elektronische Tracks sie nicht verlieren.</li>
+    <li>Instrumente: Schwelle 0,25 unverändert. Ein spezifisches Instrument ersetzt die generischen und wird nicht angehängt.</li>
+  </ul>
+
   <h2>V.0053</h2>
   <ul>
     <li>Instrumente: robuste Aggregation (Median statt Top-25%-Mean) für sicherere Scores.</li>

@@ -286,8 +286,30 @@ def merge_ranked(*groups):
     return sorted(((score, name) for name, score in best.items()), reverse=True)
 
 
-def instrument_result(bands):
-    """Returns dict: user1 (text) + scores (top-8 ranked, for confidence/logging)."""
+def _jamendo_median(bands, n_classes):
+    chunks = patches(bands)
+    eff = session(MODEL)
+    embeds = []
+    for start in range(0, len(chunks), 16):
+        raw = eff.run(["embeddings"], {eff.get_inputs()[0].name: chunks[start:start + 16].astype(np.float32)})[0]
+        embeds.append(raw.reshape(raw.shape[0], -1)[:, :1280])
+    emb = np.concatenate(embeds, axis=0)
+    head = session(JAMENDO)
+    parts = []
+    for start in range(0, len(emb), 16):
+        raw = head.run(["activations"], {head.get_inputs()[0].name: emb[start:start + 16]})[0]
+        parts.append(raw.reshape(raw.shape[0], -1)[:, :n_classes])
+    return np.median(np.concatenate(parts, axis=0), axis=0)
+
+
+def instrument_result(bands, presence_bands=None):
+    """Returns dict: user1 (text) + scores (top-8 ranked, for confidence/logging).
+
+    Specific instruments are scored on the MusiCNN mel the head was trained on.
+    The style mel keeps a real guitar under 0.25. Generic synth, bass and drums
+    stay on the style mel, or electronic tracks lose them. A specific hit at
+    0.25 replaces the generics and is not appended to them.
+    """
     classes = json.loads(JAMENDO_LABELS.read_text(encoding="utf-8"))["classes"]
     skip = {"beat", "computer"}
     generic = {"drums", "synthesizer", "drummachine", "bass", "percussion", "sampler", "keyboard", "pad"}
@@ -337,24 +359,14 @@ def instrument_result(bands):
         "bass": "Bass",
         "guitar": "Guitar",
     }
-    chunks = patches(bands)
-    eff = session(MODEL)
-    embeds = []
-    for start in range(0, len(chunks), 16):
-        raw = eff.run(["embeddings"], {eff.get_inputs()[0].name: chunks[start:start + 16].astype(np.float32)})[0]
-        embeds.append(raw.reshape(raw.shape[0], -1)[:, :1280])
-    emb = np.concatenate(embeds, axis=0)
-    head = session(JAMENDO)
-    parts = []
-    for start in range(0, len(emb), 16):
-        raw = head.run(["activations"], {head.get_inputs()[0].name: emb[start:start + 16]})[0]
-        parts.append(raw.reshape(raw.shape[0], -1)[:, :len(classes)])
-    mat = np.concatenate(parts, axis=0)
-    # Median over patches: robust gegen die Ausreißer. Gesamt-Mean ist sehr früh
-    # von schlechten Patches gedrückt (Spitzen dominieren).
-    robust = np.median(mat, axis=0)
+    generic_scores = _jamendo_median(bands, len(classes))
+    presence_scores = generic_scores if presence_bands is None else _jamendo_median(presence_bands, len(classes))
     ranked = sorted(
-        ((float(robust[i]), classes[i]) for i in range(min(len(classes), robust.size)) if classes[i] not in skip),
+        (
+            (float(presence_scores[i] if classes[i] not in generic else generic_scores[i]), classes[i])
+            for i in range(min(len(classes), presence_scores.size))
+            if classes[i] not in skip
+        ),
         reverse=True,
     )
     present = {name for score, name in ranked if score >= 0.2}
@@ -368,8 +380,8 @@ def instrument_result(bands):
     return {"user1": ", ".join(labels), "scores": scores}
 
 
-def instrument_tags(bands):
-    return instrument_result(bands)["user1"]
+def instrument_tags(bands, presence_bands=None):
+    return instrument_result(bands, presence_bands)["user1"]
 
 
 
@@ -391,9 +403,9 @@ def predict(path, model="effnet"):
         raise FileNotFoundError("audio model missing: " + ", ".join(missing))
     audio = load_audio(path)
     bands = mels(audio)
+    heard = instrument_result(bands, musicnn_mels(audio))
     if model == "mtt":
-        intr = instrument_result(bands)
-        return {"subgenres": "", "einordnung": "", "jahr": None, "user1": intr["user1"], "model": "jamendo", "scores": intr["scores"]}
+        return {"subgenres": "", "einordnung": "", "jahr": None, "user1": heard["user1"], "model": "jamendo", "scores": heard["scores"]}
     groups = []
     if model in ("effnet", "both"):
         groups.append(effnet_ranked(bands))
@@ -405,7 +417,7 @@ def predict(path, model="effnet"):
         "subgenres": " / ".join(kept),
         "einordnung": "",
         "jahr": None,
-        "user1": instrument_result(bands)["user1"],
+        "user1": heard["user1"],
         "model": model,
         "scores": [{"name": name, "score": round(score, 3)} for score, name in ranked[:8]],
     }
