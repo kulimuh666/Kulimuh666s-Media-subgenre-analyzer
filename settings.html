@@ -152,6 +152,11 @@ button {
     <div class="hint" data-i18n="instrumentHint">Instrumentanalyse schreibt Gitarre, Stimme, Drums und Synth hierhin. Nicht nach User 1. Techno und Electronic kommen da nicht rein.</div>
   </div>
   <div class="field">
+    <label for="instrumentIgnore" data-i18n="instrumentIgnore">Instrumente ignorieren</label>
+    <input id="instrumentIgnore" type="text" maxlength="400" placeholder="Bass, Synthesizer, Drums">
+    <div class="hint" data-i18n="instrumentIgnoreHint">Diese Namen werden aus dem automatischen Ergebnis gestrichen und nicht geschrieben. Großschreibung egal. Leer lassen, um alles zu behalten. Ein Stift-Eintrag bleibt.</div>
+  </div>
+  <div class="field">
     <div class="hint" data-i18n="tagCustomHint">Eigene Tags sind nach dem Tagging-Standard möglich: MP3/ID3v2 über TXXX mit Beschreibungstext, FLAC/OGG/OPUS mit kurzem Schlüssel, M4A unter „----:com.apple.iTunes:&lt;Text&gt;".</div>
   </div>
   <div class="field">
@@ -200,6 +205,8 @@ const I18N = {
     tagCustomOption: 'Eigener Tag (TXXX)', tagCustomHint: 'Eigene Tags sind nach dem Tagging-Standard möglich: MP3/ID3v2 über TXXX mit Beschreibungstext, FLAC/OGG/OPUS mit kurzem Schlüssel, M4A unter „----:com.apple.iTunes:<Text>".',
     subgenreHint: 'Subgenres werden in den gewählten ID3-Frame geschrieben.',
     instrumentHint: 'Instrumentanalyse schreibt Gitarre, Stimme, Drums und Synth in den gewählten Tag. Nicht nach User 1. Techno und Electronic kommen da nicht rein.',
+    instrumentIgnore: 'Instrumente ignorieren',
+    instrumentIgnoreHint: 'Diese Namen werden aus dem automatischen Ergebnis gestrichen und nicht geschrieben. Großschreibung egal. Leer lassen, um alles zu behalten. Ein Stift-Eintrag bleibt.',
     save: 'Speichern', saved: 'Gespeichert.', fail: 'Nicht gespeichert: ',
     testApi: 'API testen', testOk: 'API ok.', testFail: 'API nicht ok: ', testNeed: 'Adresse und Key eintragen.',
     pythonPath: 'Python für Audio',    pythonHint: 'EffNet und MAEST brauchen Python 3.11 bis 3.14. 3.15 hat kein onnxruntime. Fehlt eins, installiert der Server 3.12.',
@@ -219,6 +226,8 @@ const I18N = {
     tagCustomOption: 'Custom tag (TXXX)', tagCustomHint: 'Custom tags are possible under the tagging standard: MP3/ID3v2 via TXXX with a description text, FLAC/OGG/OPUS via a short key, M4A under "----:com.apple.iTunes:<text>".',
     subgenreHint: 'Subgenres are written to the selected ID3 frame.',
     instrumentHint: 'Instrument analysis writes guitar, voice, drums and synth to the selected tag. Not to User 1. Techno and Electronic never go here.',
+    instrumentIgnore: 'Ignore instruments',
+    instrumentIgnoreHint: 'These names are removed from the automatic result and not written. Case does not matter. Leave empty to keep everything. A pencil edit is left as typed.',
     save: 'Save', saved: 'Saved.', fail: 'Not saved: ',
     testApi: 'Test API', testOk: 'API ok.', testFail: 'API not ok: ', testNeed: 'Enter the address and key.',
     pythonPath: 'Python for audio',    pythonHint: 'EffNet and MAEST need Python 3.11 to 3.14. 3.15 has no onnxruntime. If none is installed, the server installs 3.12.',
@@ -267,7 +276,8 @@ async function load() {
   $('subgenreTag').value = TAG_KEYS.includes(cfg.subgenre_tag) ? cfg.subgenre_tag : 'composer';
   $('subgenreTagCustom').value = cfg.subgenre_tag_custom || '';
   $('instrumentTag').value = TAG_KEYS.includes(cfg.instrument_tag) ? cfg.instrument_tag : 'albumartist';
-  $('instrumentTagCustom').value = cfg.instrument_tag_custom || '';
+  document.getElementById('instrumentTagCustom').value = cfg.instrument_tag_custom || '';
+  document.getElementById('instrumentIgnore').value = cfg.instrument_ignore || '';
   toggleCustom('subgenre');
   toggleCustom('instrument');
   refreshLlm();
@@ -325,7 +335,8 @@ async function save() {
         subgenre_tag: $('subgenreTag').value,
         subgenre_tag_custom: $('subgenreTagCustom').value.trim(),
         instrument_tag: $('instrumentTag').value,
-        instrument_tag_custom: $('instrumentTagCustom').value.trim()
+        instrument_tag_custom: $('instrumentTagCustom').value.trim(),
+        instrument_ignore: $('instrumentIgnore').value.trim()
       })
     });
     if (!res.ok) throw new Error(res.status);

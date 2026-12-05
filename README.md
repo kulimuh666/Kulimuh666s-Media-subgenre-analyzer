@@ -86,6 +86,7 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 | Lokales Hör-Modell | EffNet / MAEST / Beide, zusammengefasst |
 | Subgenres in Tag | Ziel-Tag für Subgenres (Composer TCOM / Genre TCON / Artist TPE1 / Album Artist TPE2 / Conductor TPE3 / Title TIT2 / TIT1 / Album TALB / Custom TXXX) |
 | Instrumente in Tag | Ziel-Tag für Instrumente (identisch) |
+| Instrumente ignorieren | Namen, die nicht geschrieben werden. Standard: Bass, Synthesizer, Drums. Leer = nichts ignorieren. |
 | Python für Audio + Python suchen | Python-Interpreter mit mutagen (z. B. 3.11–3.14) |
 | Direkte Analyse über + Modelle | Hermes (API) / lokale llama.cpp (NVIDIA→CUDA, AMD/sonstige→Vulkan, models/) + 3B / 1.5B / Audio-Modelle |
 | Zweite LLM zum Kürzen (Checkbox) | separate Zusammenfassung |
@@ -176,6 +177,7 @@ Shows backend activity (config load, track list, analysis).
 | Lokales Hör-Modell | EffNet / MAEST / Beide, combined |
 | Subgenres in Tag | target tag for subgenres (Composer TCOM / Genre TCON / Artist TPE1 / Album Artist TPE2 / Conductor TPE3 / Title TIT2 / TIT1 / Album TALB / Custom TXXX) |
 | Instrumente in Tag | target tag for instruments (identical) |
+| Ignore instruments | names that are not written. Default: Bass, Synthesizer, Drums. Empty = ignore nothing. |
 | Python für Audio + Python suchen | Python interpreter with mutagen (e.g. 3.11–3.14) |
 | Direkte Analyse über + Modelle | Hermes (API) / local llama.cpp (NVIDIA→CUDA, AMD/other→Vulkan, models/) + 3B / 1.5B / Audio-Modelle |
 | Zweite LLM zum Kürzen (Checkbox) | separate summarization |

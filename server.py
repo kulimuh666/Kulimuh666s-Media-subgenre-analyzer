@@ -111,6 +111,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "subgenre_tag_custom": "",
     "instrument_tag": "albumartist",
     "instrument_tag_custom": "",
+    "instrument_ignore": "Bass, Synthesizer, Drums",
 }
 
 _config_lock = threading.Lock()
@@ -142,6 +143,7 @@ def _load_config_raw(path: Path | None = None) -> Dict[str, Any]:
         merged["instrument_tag"] = "albumartist"
     merged["subgenre_tag_custom"] = str(merged.get("subgenre_tag_custom") or "").strip()[:64]
     merged["instrument_tag_custom"] = str(merged.get("instrument_tag_custom") or "").strip()[:64]
+    merged["instrument_ignore"] = str(merged.get("instrument_ignore") or "").strip()[:400]
     if merged.get("llm_backend") not in ("hermes", "local"):
         merged["llm_backend"] = "hermes"
     merged["summarize"] = bool(merged.get("summarize", False))
@@ -1012,6 +1014,29 @@ def read_configured_tag(filepath: str, kind: str) -> str:
         return ""
 
 
+def _norm_instrument(name: str) -> str:
+    return "".join(ch for ch in str(name or "").lower() if ch.isalnum())
+
+
+def filter_instrument_text(text: str) -> tuple[str, list[str]]:
+    """Drop instrument names listed in instrument_ignore. Pencil edits do not call this."""
+    skip = {
+        _norm_instrument(part)
+        for part in str(load_config().get("instrument_ignore") or "").split(",")
+        if _norm_instrument(part)
+    }
+    parts = [part.strip() for part in str(text or "").split(",") if part.strip()]
+    if not skip:
+        return ", ".join(parts), []
+    kept, dropped = [], []
+    for part in parts:
+        if _norm_instrument(part) in skip:
+            dropped.append(part)
+        else:
+            kept.append(part)
+    return ", ".join(kept), dropped
+
+
 def write_configured_tag(filepath: str, text: str, kind: str) -> tuple[bool, Optional[str]]:
     """Write subgenres or instruments to the configured tag of the file."""
     key, custom = configured_tag(kind)
@@ -1060,7 +1085,10 @@ def write_configured_tag(filepath: str, text: str, kind: str) -> tuple[bool, Opt
                     pass
             if audio:
                 try:
-                    audio[key] = text
+                    if text:
+                        audio[key] = text
+                    elif key in audio:
+                        del audio[key]
                     audio.save()
                     return True, None
                 except Exception:
@@ -1653,19 +1681,26 @@ def analyze_single_track(filepath: str, dry_run: bool, force: bool = False, mode
             year_note = f" | Jahr {jahr}" if year_ok else f" | Jahr nicht geschrieben: {year_err}"
         extra_note = ""
         extra_value = ""
+        dropped = []
         heard = recognize_audio(filepath, "mtt") or {}
         if heard.get("user1"):
-            extra_value = heard["user1"].strip()
+            extra_value, dropped = filter_instrument_text(heard["user1"].strip())
+            if dropped:
+                logger.info(f"Instrumente ignoriert (Filter): {', '.join(dropped)} | {Path(filepath).name}")
         elif heard.get("error"):
             logger.warning(f"Instrumente {Path(filepath).name}: {heard['error']}")
         if success and extra_value:
             extra_ok, extra_err = write_configured_tag(filepath, extra_value, "instrument")
             tag_label = configured_tag_label("instrument")
             extra_note = f" | {tag_label} {extra_value}" if extra_ok else f" | {tag_label} nicht geschrieben: {extra_err}"
+        elif success and dropped:
+            extra_ok, extra_err = write_configured_tag(filepath, "", "instrument")
+            tag_label = configured_tag_label("instrument")
+            extra_note = f" | {tag_label} geleert" if extra_ok else f" | {tag_label} nicht geleert: {extra_err}"
         if success:
-            set_status(filepath, 'success', subgenres=subgenres, jahr=jahr or 0, user1=extra_value)
+            set_status(filepath, 'success', subgenres=subgenres, jahr=jahr or 0, user1=extra_value, instrument_cleared=bool(dropped) and not extra_value)
             logger.info(f"Success: {filepath} → {subgenres}{year_note}{extra_note}")
-            return {'status': 'success', 'display': display, 'subgenres': subgenres, 'jahr': jahr, 'extra': extra_value, 'extra_field': 'albumartist'}
+            return {'status': 'success', 'display': display, 'subgenres': subgenres, 'jahr': jahr, 'extra': extra_value, 'extra_field': configured_tag("instrument")[0], 'instrument_cleared': bool(dropped) and not extra_value}
         else:
             set_status(filepath, 'error', error=write_err or "Write failed")
             logger.error(f"Write error for {filepath}: {write_err}")
@@ -1690,11 +1725,15 @@ def analyze_single_instruments(filepath: str) -> Dict[str, Any]:
         set_status(filepath, 'error', error=err)
         logger.error(f"Instrumente: {filepath}: {err}")
         return {'status': 'error', 'display': display, 'reason': err}
+    text, dropped = filter_instrument_text(text)
+    if dropped:
+        logger.info(f"Instrumente ignoriert (Filter): {', '.join(dropped)} | {display}")
+    cleared = not text
     ok, err = write_configured_tag(filepath, text, "instrument")
     if ok:
-        set_status(filepath, 'success', user1=text)
-        logger.info(f"Instrumente: {filepath} → {text}")
-        return {'status': 'success', 'display': display, 'extra': text, 'extra_field': 'albumartist'}
+        set_status(filepath, 'success', user1=text, instrument_cleared=cleared)
+        logger.info(f"Instrumente: {filepath} → {text or '(gefiltert)'}")
+        return {'status': 'success', 'display': display, 'extra': text, 'extra_field': configured_tag("instrument")[0], 'instrument_cleared': cleared}
     set_status(filepath, 'error', error=err or f"{configured_tag_label('instrument')} nicht geschrieben")
     logger.error(f"Instrumente: {filepath}: {err}")
     return {'status': 'error', 'display': display, 'reason': err or "Instrumente nicht geschrieben"}
@@ -1837,10 +1876,14 @@ def run_instruments(files: List[str]):
         heard = recognize_audio(fp, "mtt") or {}
         text = (heard.get("user1") or "").strip()
         if text:
+            text, dropped = filter_instrument_text(text)
+            if dropped:
+                logger.info(f"Instrumente ignoriert (Filter): {', '.join(dropped)} | {Path(fp).name}")
+            cleared = not text
             ok, err = write_configured_tag(fp, text, "instrument")
             if ok:
-                set_status(fp, "success", user1=text)
-                logger.info(f"Instrumente: {fp} → {text}")
+                set_status(fp, "success", user1=text, instrument_cleared=cleared)
+                logger.info(f"Instrumente: {fp} → {text or '(gefiltert)'}")
             else:
                 set_status(fp, "error", error=err or f"{configured_tag_label('instrument')} nicht geschrieben")
         else:
@@ -2592,6 +2635,8 @@ class VDJHandler(BaseHTTPRequestHandler):
                 cfg["subgenre_tag_custom"] = str(value or "").strip()[:64]
             elif key == "instrument_tag_custom":
                 cfg["instrument_tag_custom"] = str(value or "").strip()[:64]
+            elif key == "instrument_ignore":
+                cfg["instrument_ignore"] = str(value or "").strip()[:400]
             else:
                 cfg[key] = value
 

@@ -14,5 +14,6 @@
   "subgenre_tag": "composer",
   "subgenre_tag_custom": "",
   "instrument_tag": "albumartist",
-  "instrument_tag_custom": ""
+  "instrument_tag_custom": "",
+  "instrument_ignore": "Bass, Synthesizer, Drums"
 }
