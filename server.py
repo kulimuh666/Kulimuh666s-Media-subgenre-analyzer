@@ -360,7 +360,7 @@ def _blank_youtube_genre(tags: dict, suffix: str) -> None:
         tags["genre"] = ""
 
 
-def _probe_tags(path: Path) -> dict:
+def _probe_tags(path: Path, timeout: float = 30) -> dict:
     exe = _ff_bin("ffprobe")
     if not exe:
         return {}
@@ -369,7 +369,7 @@ def _probe_tags(path: Path) -> dict:
             [exe, "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=timeout,
         )
         raw = (json.loads(proc.stdout or "{}").get("format") or {}).get("tags") or {}
     except Exception as exc:
@@ -479,6 +479,23 @@ def list_audio_paths(root_dir: str) -> List[str]:
     return found
 
 
+def iter_audio_paths(root_dir: str):
+    """One walk, no tag reads. Caller stops early; do not sort the whole tree first."""
+    root_path = Path(root_dir)
+    if not root_path.exists():
+        return
+    if root_path.is_file():
+        if root_path.suffix.lower() in SUPPORTED_EXTENSIONS:
+            yield str(root_path)
+        return
+    for dirpath, dirnames, filenames in os.walk(root_path):
+        dirnames.sort()
+        filenames.sort()
+        for name in filenames:
+            if Path(name).suffix.lower() in SUPPORTED_EXTENSIONS:
+                yield str(Path(dirpath) / name)
+
+
 def find_audio_files(root_dir: str) -> List[str]:
     """Recursively find audio files, shortest genre tag first (empty first)."""
     root_path = Path(root_dir)
@@ -580,7 +597,7 @@ def mutagen_ready() -> bool:
     return EasyID3 is not None
 
 
-def read_tags(filepath: str) -> Dict[str, Any]:
+def read_tags(filepath: str, probe_timeout: float = 30) -> Dict[str, Any]:
     """Read tags from audio file."""
     tags = {
         'genre': '',
@@ -603,7 +620,7 @@ def read_tags(filepath: str) -> Dict[str, Any]:
 
         audio = None
         if suffix in MATROSKA_EXTS:
-            probed = _probe_tags(p)
+            probed = _probe_tags(p, timeout=probe_timeout)
             tags["title"] = _tag_value(probed, "title")
             tags["artist"] = _tag_value(probed, "artist")
             tags["genre"] = _tag_value(probed, "genre")
@@ -2246,7 +2263,6 @@ class VDJHandler(BaseHTTPRequestHandler):
             }, 404)
             return
 
-        files = list_audio_paths(target_dir)
         try:
             cap = int(params.get('limit', ['0'])[0] or 0)
         except ValueError:
@@ -2254,17 +2270,29 @@ class VDJHandler(BaseHTTPRequestHandler):
         after = params.get('after', [''])[0] or ''
         empty_only = params.get('empty_only', ['0'])[0] in ('1', 'true')
         passed_after = not after
-
+        # One request must answer. A full-library tag walk never returns and the
+        # table stays on the empty placeholder.
+        deadline = time.monotonic() + 6.0
         shown = []
         complete = 0
-        for fp in files:
+        scanned = 0
+        last = ""
+        more = False
+        logger.info(f"files start {target_dir} limit={cap} empty_only={empty_only}")
+        for fp in iter_audio_paths(target_dir):
             if not passed_after:
                 if fp == after:
                     passed_after = True
                 continue
             if cap and len(shown) >= cap:
+                more = True
                 break
-            tags = read_tags(fp)
+            if scanned and time.monotonic() > deadline:
+                more = True
+                break
+            last = fp
+            scanned += 1
+            tags = read_tags(fp, probe_timeout=3)
             composer = (tags.get('composer') or '').strip()
             year = (tags.get('date') or '').strip()
             genre = (tags.get('genre') or '').strip()
@@ -2273,24 +2301,7 @@ class VDJHandler(BaseHTTPRequestHandler):
             if empty_only and (genre or composer):
                 continue
             support_error = tag_support(fp)
-            if support_error:
-                shown.append({
-                    "filepath": fp,
-                    "filename": Path(fp).name,
-                    "genre": tags.get('genre', ''),
-                    "artist": tags.get('artist', '') or '',
-                    "title": tags.get('title', '') or '',
-                    "composer": composer,
-                    "user1": tags.get("user1") or "",
-                    "albumartist": tags.get("albumartist") or "",
-                    "jahr": year,
-                    "status": "unsupported",
-                    "error": support_error,
-                })
-                if cap and len(shown) >= cap:
-                    break
-                continue
-            shown.append({
+            row = {
                 "filepath": fp,
                 "filename": Path(fp).name,
                 "genre": tags.get('genre', ''),
@@ -2300,14 +2311,23 @@ class VDJHandler(BaseHTTPRequestHandler):
                 "user1": tags.get("user1") or "",
                 "albumartist": tags.get("albumartist") or "",
                 "jahr": year,
-                "status": "skipped" if (composer and year) else "pending",
-            })
+            }
+            if support_error:
+                row["status"] = "unsupported"
+                row["error"] = support_error
+            else:
+                row["status"] = "skipped" if (composer and year) else "pending"
+            shown.append(row)
+        logger.info(f"files done scanned={scanned} shown={len(shown)} more={more}")
         self._send_json({
             "dir": target_dir,
-            "count": len(files),
+            "count": scanned,
             "shown": len(shown),
             "complete": complete,
             "files": shown,
+            "more": more,
+            "next_after": last,
+            "scanned": scanned,
         })
 
     def _handle_get_log(self, params: Dict[str, List[str]]):

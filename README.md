@@ -8,7 +8,7 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
-**V.0060**: ffmpeg und MKVToolNix werden komplett entpackt, nichts wird aus dem Paket gelöscht.
+**V.0061**: Die Dateiliste kommt in Paketen. Eine große Bibliothek blockiert die Tabelle nicht mehr.
 
 **V.0059**: ffmpeg und MKVToolNix liegen unter tools/ und werden beim Start nachgeladen. Einstellungen haben die Buttons ffmpeg laden und MKVToolNix laden.
 
@@ -53,7 +53,7 @@ Die **ERGEBNISSE-Queryzeile = Row** (Filter- und Sortier-Leiste + Tabellenzeilen
 | Instrumentanalyse | hört alle sichtbaren Dateien und schreibt die Instrumente nach Album Artist (TPE2) |
 | Stop | stoppt eine laufende Analyse |
 | Aktualisieren | lädt Config neu und aktualisiert die Zeilen |
-| Neue Daten laden | erzwingt eine Neuladung der Trackliste (Rescan) |
+| Neue Daten laden | lädt Tracks mit leerem Genre und Komponist in Paketen nach |
 | Log leeren | leert die Konsole |
 
 #### Queryzeile = Row (Filter- und Sortier-Leiste + Tabellenzeilen)
@@ -119,7 +119,7 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
 
-**V.0060**: ffmpeg and MKVToolNix are extracted in full. Nothing is deleted from the package.
+**V.0061**: The file list arrives in batches. A large library no longer blocks the table.
 
 **V.0059**: ffmpeg and MKVToolNix live under tools/ and are downloaded at startup if missing. Settings has the buttons ffmpeg laden and MKVToolNix laden.
 
@@ -153,7 +153,7 @@ The **results query row = Row** (filter/sort bar + per-track row table) describe
 | Instrumentanalyse | listens to all visible files and writes the instruments to album artist (TPE2) |
 | Stop | stops a running analysis |
 | Aktualisieren | reloads the config and updates the rows |
-| Neue Daten laden | forces a reload of the track list (rescan) |
+| Neue Daten laden | loads tracks with empty genre and composer in batches |
 | Log leeren | clears the console |
 
 #### Query row = Row (filter/sort bar + per-track row table)

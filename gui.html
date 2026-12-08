@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0060</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0061</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -342,7 +342,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0060</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0061</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -522,7 +522,7 @@ const I18N = {
     serverDown: 'Server nicht erreichbar: {msg}', configLoaded: 'Konfiguration vom Server geladen.',
     loadingList: 'Lade Dateiliste aus {dir}...', fromServerConfig: 'Server-Config',
     listFail: 'Dateiliste fehlgeschlagen ({status})', listSummary: '{shown} von {count} angezeigt, {complete} fertig (Komponist + Jahr).',
-    listFailLoad: 'Dateiliste nicht geladen: {msg}', noMoreEmpty: 'Keine weiteren Tracks mit leerem Genre und Komponist.', configSaved: 'config.json gespeichert.',
+    listFailLoad: 'Dateiliste nicht geladen: {msg}', listScanning: 'Liste lädt weiter, {scanned} geprüft…', noMoreEmpty: 'Keine weiteren Tracks mit leerem Genre und Komponist.', configSaved: 'config.json gespeichert.',
     configNotSaved: 'config.json nicht geschrieben: {msg}', appLoaded: 'Kulimuh666\'s Media Subgenre Analyzer geladen.'
   },
   en: {
@@ -556,7 +556,7 @@ const I18N = {
     serverDown: 'Server not reachable: {msg}', configLoaded: 'Configuration loaded from server.',
     loadingList: 'Loading file list from {dir}...', fromServerConfig: 'server config',
     listFail: 'File list failed ({status})', listSummary: '{shown} of {count} shown, {complete} finished (composer + year).',
-    listFailLoad: 'File list not loaded: {msg}', noMoreEmpty: 'No further tracks with empty genre and composer.', configSaved: 'config.json saved.',
+    listFailLoad: 'File list not loaded: {msg}', listScanning: 'List still loading, {scanned} checked…', noMoreEmpty: 'No further tracks with empty genre and composer.', configSaved: 'config.json saved.',
     configNotSaved: 'config.json not written: {msg}', appLoaded: 'Kulimuh666\'s Media Subgenre Analyzer loaded.'
   }
 };
@@ -1308,46 +1308,72 @@ async function loadConfig() {
 
 // ── Dateiliste frisch aus den Mediendateien laden ──
 let emptyCursor = '';
+let filesReq = 0;
+let filesAbort = null;
 async function loadFiles(mode) {
+  if (filesAbort) filesAbort.abort();
+  filesAbort = new AbortController();
+  const outer = filesAbort.signal;
+  const req = ++filesReq;
   const apiUrl = TOOL_SERVER;
   const dir = $('targetFolder').value.trim();
   if (!apiUrl) return;
   const next = mode === 'next';
+  if (!next) emptyCursor = '';
+  log(next ? t('loadNew') : t('loadingList', {dir: dir || t('fromServerConfig')}), 'info');
+  $('resultsBody').innerHTML = '';
+  seenTracks = new Set();
+  let after = next ? emptyCursor : '';
+  const limit = parseInt($('limit').value) || 0;
+  let totalShown = 0;
   try {
-    log(next ? t('loadNew') : t('loadingList', {dir: dir || t('fromServerConfig')}), 'info');
-    const limit = parseInt($('limit').value) || 0;
-    const params = new URLSearchParams();
-    if (dir) params.set('dir', dir);
-    if (limit) params.set('limit', String(limit));
-    if (next) {
-      params.set('empty_only', '1');
-      if (emptyCursor) params.set('after', emptyCursor);
-    } else {
-      emptyCursor = '';
+    while (req === filesReq) {
+      const params = new URLSearchParams();
+      if (dir) params.set('dir', dir);
+      const want = limit ? Math.max(1, limit - totalShown) : 0;
+      if (want) params.set('limit', String(want));
+      if (next) params.set('empty_only', '1');
+      if (after) params.set('after', after);
+      const batch = new AbortController();
+      const kill = () => batch.abort();
+      outer.addEventListener('abort', kill);
+      const timer = setTimeout(kill, 20000);
+      let res;
+      try {
+        res = await fetch(`${apiUrl}/api/files?${params.toString()}`, {signal: batch.signal});
+      } finally {
+        clearTimeout(timer);
+        outer.removeEventListener('abort', kill);
+      }
+      if (req !== filesReq) return;
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        log(err.error || t('listFail', {status: res.status}), 'error');
+        return;
+      }
+      const data = await res.json();
+      (data.files || []).forEach(f => {
+        const status = f.status === 'skipped' ? 'skipped' : f.status === 'unsupported' ? 'unsupported' : 'pending';
+        addResultRow(document.querySelectorAll('#resultsBody tr[data-fp]').length + 1, f.filepath, f.filename, status, f.genre || '', f.composer || '', f.jahr || '', f.error || '', f.artist || '', f.title || '', extraField() === 'albumartist' ? (f.albumartist || '') : (f.user1 || ''));
+      });
+      totalShown = document.querySelectorAll('#resultsBody tr[data-fp]').length;
+      if (data.next_after) after = data.next_after;
+      if (next && data.next_after) emptyCursor = data.next_after;
+      if ((data.files || []).length) {
+        log(t('listSummary', {shown: totalShown, count: data.scanned || data.count || 0, complete: data.complete || 0}), 'info');
+      }
+      applyQuery();
+      const audio = $('player');
+      if (audio.dataset.fp && !audio.paused) setPlayMark(audio.dataset.fp, true);
+      if (!data.more || (limit && totalShown >= limit)) {
+        if (next && !totalShown) log(t('noMoreEmpty'), 'warn');
+        else if (!totalShown) log(t('listSummary', {shown: 0, count: data.scanned || 0, complete: 0}), 'info');
+        return;
+      }
+      log(t('listScanning', {scanned: data.scanned || 0}), 'info');
     }
-    const url = `${apiUrl}/api/files?${params.toString()}`;
-    const res = await fetch(url);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      log(err.error || t('listFail', {status: res.status}), 'error');
-      return;
-    }
-    const data = await res.json();
-    $('resultsBody').innerHTML = '';
-    seenTracks = new Set();
-    (data.files || []).forEach(f => {
-      const status = f.status === 'skipped' ? 'skipped' : f.status === 'unsupported' ? 'unsupported' : 'pending';
-      addResultRow(document.querySelectorAll('#resultsBody tr[data-fp]').length + 1, f.filepath, f.filename, status, f.genre || '', f.composer || '', f.jahr || '', f.error || '', f.artist || '', f.title || '', extraField() === 'albumartist' ? (f.albumartist || '') : (f.user1 || ''));
-    });
-    const complete = data.complete || 0;
-    log(t('listSummary', {shown: data.shown || 0, count: data.count || 0, complete: complete}), 'info');
-    const rows = document.querySelectorAll('#resultsBody tr[data-fp]');
-    if (next) emptyCursor = rows.length ? rows[rows.length - 1].dataset.fp : emptyCursor;
-    if (next && !rows.length) log(t('noMoreEmpty'), 'warn');
-    applyQuery();
-    const audio = $('player');
-    if (audio.dataset.fp && !audio.paused) setPlayMark(audio.dataset.fp, true);
   } catch (e) {
+    if (req !== filesReq || e.name === 'AbortError') return;
     log(t('listFailLoad', {msg: e.message}), 'warn');
   }
 }
