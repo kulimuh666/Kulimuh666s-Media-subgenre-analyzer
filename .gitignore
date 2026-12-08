@@ -1,6 +1,8 @@
 models/
 runtime/
 tools/
+*.mkv
+*.webm
 _GENRE fehlt/
 __pycache__/
 *.pyc
