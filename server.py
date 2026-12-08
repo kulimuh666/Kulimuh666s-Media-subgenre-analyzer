@@ -2155,7 +2155,7 @@ class VDJHandler(BaseHTTPRequestHandler):
         self._send_json(cfg)
 
     def _handle_health(self):
-        self._send_json({"status": "ok", "version": "V.0056"})
+        self._send_json({"status": "ok", "version": "V.0057"})
 
     def _handle_get_files(self, params: Dict[str, List[str]]):
         target_dir = params.get('dir', [None])[0]

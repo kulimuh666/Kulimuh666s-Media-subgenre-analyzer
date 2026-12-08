@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0056</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0057</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -342,7 +342,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0056</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0057</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -1007,7 +1007,7 @@ function updateResultRow(row, status, genre, subgenres, jahr, error, user1, clea
   
   // Update fileCell (cells[2]) with artist and title if provided
   if (artist !== undefined && title !== undefined) {
-    const name = cells[2].querySelector('.file-line-name')?.textContent || '';
+    const name = cells[2].querySelector('.file-name')?.textContent || '';
     cells[2].classList.add('file-cell');
     cells[2].innerHTML = fileCell(name, artist, title);
   }
