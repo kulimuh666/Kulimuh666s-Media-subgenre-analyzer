@@ -335,9 +335,11 @@ MATROSKA_KEYS = {
 
 def _ff_bin(name: str) -> str:
     """Find ffmpeg/ffprobe: bundled tools/ folder first, then PATH, then Hermes tools."""
-    bundled = PLUGIN_DIR / "tools" / "ffmpeg" / "bin" / f"{name}.exe"
-    if bundled.is_file():
-        return str(bundled)
+    bundled_root = PLUGIN_DIR / "tools" / "ffmpeg"
+    if bundled_root.is_dir():
+        matches = sorted(bundled_root.rglob(f"{name}.exe"))
+        if matches:
+            return str(matches[0])
     found = shutil.which(name) or shutil.which(f"{name}.exe")
     if found:
         return found
@@ -450,9 +452,11 @@ def _write_matroska_meta(path: Path, updates: dict) -> tuple:
 
 def _find_mkvtoolnix(name: str) -> str:
     """Find MKVToolNix executable: bundled tools/ folder first, then install, then PATH."""
-    bundled = PLUGIN_DIR / "tools" / "mkvtoolnix" / name
-    if bundled.is_file():
-        return str(bundled)
+    bundled_root = PLUGIN_DIR / "tools" / "mkvtoolnix"
+    if bundled_root.is_dir():
+        matches = sorted(bundled_root.rglob(name))
+        if matches:
+            return str(matches[0])
     pf = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
     exe = pf / "MKVToolNix" / name
     if exe.is_file():
@@ -2883,20 +2887,11 @@ def _install_ffmpeg() -> None:
     dest.mkdir(parents=True)
     with zipfile.ZipFile(z) as zf:
         zf.extractall(dest)
-    bins = list(dest.rglob("ffmpeg.exe"))
-    if not bins:
+    if not any(dest.rglob("ffmpeg.exe")):
         raise RuntimeError("ffmpeg.exe fehlt im Archiv")
-    bin_dir = bins[0].parent
-    for item in bin_dir.iterdir():
-        target = dest / "bin" / item.name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if item.is_file():
-            shutil.copy2(item, target)
-    for sub in [d for d in dest.iterdir() if d.is_dir() and d.name != "bin"]:
-        shutil.rmtree(sub, ignore_errors=True)
     z.unlink(missing_ok=True)
     _tool_job("ffmpeg", state="done")
-    logger.info(f"ffmpeg installiert: {dest / 'bin' / 'ffmpeg.exe'}")
+    logger.info(f"ffmpeg installiert: {dest}")
 
 
 def _install_mkvtoolnix() -> None:
@@ -2913,23 +2908,17 @@ def _install_mkvtoolnix() -> None:
                           capture_output=True, text=True, timeout=300)
     if proc.returncode != 0:
         raise RuntimeError(f"7za rc={proc.returncode}: {(proc.stderr or '')[:200]}")
-    exe = next(dest.rglob("mkvpropedit.exe"), None)
-    if exe is None:
+    if not any(dest.rglob("mkvpropedit.exe")):
         raise RuntimeError("mkvpropedit.exe fehlt im Archiv")
-    if exe.parent != dest:
-        for item in exe.parent.iterdir():
-            shutil.move(str(item), str(dest / item.name))
-        for sub in [d for d in dest.iterdir() if d.is_dir()]:
-            shutil.rmtree(sub, ignore_errors=True)
     arc.unlink(missing_ok=True)
     _tool_job("mkvtoolnix", state="done")
     logger.info(f"MKVToolNix installiert: {dest}")
 
 
 def _bundled_tool(kind: str, name: str) -> bool:
-    """True only if the tool is present in the plugin's own tools/ folder."""
-    base = TOOLS_DIR / ("ffmpeg/bin" if kind == "ffmpeg" else "mkvtoolnix")
-    return (base / name).is_file()
+    """True only if the tool is present somewhere in the plugin's own tools/ folder."""
+    base = TOOLS_DIR / ("ffmpeg" if kind == "ffmpeg" else "mkvtoolnix")
+    return base.is_dir() and any(base.rglob(name))
 
 
 def ensure_media_tools() -> None:
