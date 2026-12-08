@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0055</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0056</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -342,7 +342,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0055</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0056</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -886,7 +886,7 @@ async function refreshShown() {
       const row = findRow(f.filepath);
       if (!row) return;
       const extra = extraField() === 'albumartist' ? (f.albumartist || '') : (f.user1 || '');
-      updateResultRow(row, row.dataset.status || 'success', f.genre || '', f.composer || '', f.jahr || '', '', extra);
+      updateResultRow(row, row.dataset.status || 'success', f.genre || '', f.composer || '', f.jahr || '', '', extra, f.artist || '', f.title || '');
     });
   } catch (e) {
     log(e.message, 'warn');
@@ -922,7 +922,7 @@ function renderTracks(tracks) {
       seenTracks.add('err:' + fp);
       log(`${name}: ${t.error}`, 'error');
     }
-    updateResultRow(row, status, t.genre || '', t.subgenres || '', t.jahr || '', t.error || '', t.user1 || '', !!t.instrument_cleared);
+    updateResultRow(row, status, t.genre || '', t.subgenres || '', t.jahr || '', t.error || '', t.user1 || '', !!t.instrument_cleared, t.artist || '', t.title || '');
   });
   applyQuery();
 }
@@ -997,13 +997,21 @@ function cellText(cell) {
   return text === '—' ? '' : text;
 }
 
-function updateResultRow(row, status, genre, subgenres, jahr, error, user1, clearExtra) {
+function updateResultRow(row, status, genre, subgenres, jahr, error, user1, clearExtra, artist, title) {
   const cells = row.querySelectorAll('td');
   const badge = statusBadge(status);
   const keepGenre = genre || cellText(cells[3]);
   const keepSub = subgenres || cellText(cells[4]);
   const keepYear = (jahr && String(jahr) !== '0') ? jahr : (cellText(cells[6]) || '');
   const keepExtra = clearExtra ? '' : (user1 || cellText(cells[5]));
+  
+  // Update fileCell (cells[2]) with artist and title if provided
+  if (artist !== undefined && title !== undefined) {
+    const name = cells[2].querySelector('.file-line-name')?.textContent || '';
+    cells[2].classList.add('file-cell');
+    cells[2].innerHTML = fileCell(name, artist, title);
+  }
+  
   cells[3].classList.add('genre-cell');
   cells[3].innerHTML = tagCellHtml(keepGenre, 'genre');
   cells[4].classList.add('genre-cell');

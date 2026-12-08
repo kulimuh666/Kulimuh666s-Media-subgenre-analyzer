@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0056**: MKV-Dateien behalten ihren ARTIST-Tag durch alle Schreiboperationen (Genre, Subgenres, Jahr, Instrumente, User 1). Die GUI aktualisiert die Datei-Spalte jetzt korrekt mit Artist und Titel nach der Analyse.
+
 ### Screenshots
 
 **Werkzeug-Oberfläche (GUI)** — Screenshot auf Grundlage vereinfachter Demo-Daten (keine echten Tracks/Artists/Pfade: Ziel-Ordner und Log sind aus Platzgründen geleert; die drei Zeilen sind fiktive Demo-Tracks):
@@ -105,6 +107,8 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 ## English
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
+
+**V.0056**: MKV files preserve their ARTIST tag through all write operations (genre, subgenres, year, instruments, user 1). The GUI now correctly updates the file column with artist and title after analysis.
 
 ### Screenshots
 Same screenshots as the German section above — GUI screenshot uses fictional demo data (target folder and log are blanked), settings screenshot masks secrets.

@@ -2154,6 +2154,9 @@ class VDJHandler(BaseHTTPRequestHandler):
         cfg = load_config()
         self._send_json(cfg)
 
+    def _handle_health(self):
+        self._send_json({"status": "ok", "version": "V.0056"})
+
     def _handle_get_files(self, params: Dict[str, List[str]]):
         target_dir = params.get('dir', [None])[0]
         if not target_dir:
@@ -2399,6 +2402,8 @@ class VDJHandler(BaseHTTPRequestHandler):
                 "jahr": tags.get("date") or "",
                 "user1": tags.get("user1") or "",
                 "albumartist": tags.get("albumartist") or "",
+                "artist": tags.get("artist") or "",
+                "title": tags.get("title") or "",
             })
         self._send_json({"files": out})
 
