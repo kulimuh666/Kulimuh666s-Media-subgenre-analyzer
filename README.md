@@ -96,6 +96,9 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 | Python für Audio + Python suchen | Python-Interpreter mit mutagen (z. B. 3.11–3.14) |
 | Direkte Analyse über + Modelle | Hermes (API) / lokale llama.cpp (NVIDIA→CUDA, AMD/sonstige→Vulkan, models/) + 3B / 1.5B / Audio-Modelle |
 | Zweite LLM zum Kürzen (Checkbox) | separate Zusammenfassung |
+| Media-Tools | ffmpeg liest MKV/WebM, MKVToolNix schreibt die Tags. Fehlt eins, lädt der Server es beim Start nach tools/ |
+| ffmpeg laden | lädt ffmpeg nach tools/ffmpeg |
+| MKVToolNix laden | lädt MKVToolNix nach tools/mkvtoolnix |
 | Runtime laden | lädt die passende lokale llama.cpp-Engine (NVIDIA→CUDA, AMD/sonstige→Vulkan; GPU wird beim Start erkannt) |
 | Audio-Modelle laden | lädt EffNet/MAEST (.npz) |
 | 3B laden / 1.5B laden | lädt das jeweilige LLM-Modell |
@@ -106,7 +109,7 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 | DE / EN (Flags) | UI-Sprache |
 
 ### Einrichten
-`config.example.json` nach `config.json` kopieren und Key sowie Zielordner eintragen. Modelle liegen lokal in `models/` und sind nicht im Zip. Release-Zip und Git ohne Key, LAN-Adresse, Benutzerpfade, Modelle, Musik oder `config.json`.
+`config.example.json` nach `config.json` kopieren und Key sowie Zielordner eintragen. Modelle liegen lokal in `models/` und sind nicht im Zip. ffmpeg und MKVToolNix liegen in `tools/` und werden beim Start oder über die Einstellungen geladen, nicht mit dem Zip ausgeliefert. Release-Zip und Git ohne Key, LAN-Adresse, Benutzerpfade, Modelle, Musik oder `config.json`.
 
 ## English
 
@@ -189,6 +192,9 @@ Shows backend activity (config load, track list, analysis).
 | Python für Audio + Python suchen | Python interpreter with mutagen (e.g. 3.11–3.14) |
 | Direkte Analyse über + Modelle | Hermes (API) / local llama.cpp (NVIDIA→CUDA, AMD/other→Vulkan, models/) + 3B / 1.5B / Audio-Modelle |
 | Zweite LLM zum Kürzen (Checkbox) | separate summarization |
+| Media-Tools | ffmpeg reads MKV/WebM, MKVToolNix writes the tags. If one is missing, the server downloads it into tools/ at startup |
+| ffmpeg laden | downloads ffmpeg into tools/ffmpeg |
+| MKVToolNix laden | downloads MKVToolNix into tools/mkvtoolnix |
 | Runtime laden | loads the matching local llama.cpp engine (NVIDIA→CUDA, AMD/other→Vulkan; GPU auto-detected at startup) |
 | Audio-Modelle laden | loads EffNet/MAEST (.npz) |
 | 3B laden / 1.5B laden | loads the respective LLM model |
@@ -199,4 +205,4 @@ Shows backend activity (config load, track list, analysis).
 | DE / EN (Flags) | UI language |
 
 ### Setup
-Copy `config.example.json` to `config.json` and fill in the key and target folder. Models live locally in `models/` and are not in the zip. Release zip and git without key, LAN address, user paths, models, music, or `config.json`.
+Copy `config.example.json` to `config.json` and fill in the key and target folder. Models live locally in `models/` and are not in the zip. ffmpeg and MKVToolNix live in `tools/` and are downloaded at startup or from Settings, not shipped in the zip. Release zip and git without key, LAN address, user paths, models, music, or `config.json`.

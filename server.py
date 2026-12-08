@@ -24,6 +24,7 @@ import os
 import re
 import io
 import zipfile
+import tarfile
 import ctypes
 import shutil
 import subprocess
@@ -333,6 +334,10 @@ MATROSKA_KEYS = {
 
 
 def _ff_bin(name: str) -> str:
+    """Find ffmpeg/ffprobe: bundled tools/ folder first, then PATH, then Hermes tools."""
+    bundled = PLUGIN_DIR / "tools" / "ffmpeg" / "bin" / f"{name}.exe"
+    if bundled.is_file():
+        return str(bundled)
     found = shutil.which(name) or shutil.which(f"{name}.exe")
     if found:
         return found
@@ -380,25 +385,82 @@ def _tag_value(tags: dict, *names: str) -> str:
 
 
 def _write_matroska_meta(path: Path, updates: dict) -> tuple:
-    exe = _ff_bin("ffmpeg")
-    if not exe:
-        return False, "ffmpeg fehlt"
-    tmp = path.with_name(path.stem + ".tagtmp" + path.suffix)
-    cmd = [exe, "-y", "-i", str(path), "-map", "0", "-c", "copy", "-map_metadata", "0"]
-    for key, value in updates.items():
-        cmd.extend(["-metadata", f"{key}={value}"])
-    cmd.append(str(tmp))
+    """Write MKV metadata using mkvpropedit to preserve tag structure."""
+    mkvextract = _find_mkvtoolnix("mkvextract.exe")
+    mkvpropedit = _find_mkvtoolnix("mkvpropedit.exe")
+    if not mkvextract or not mkvpropedit:
+        return False, "MKVToolNix fehlt (mkvextract/mkvpropedit)"
+    
+    tags_xml = path.with_suffix('.tags.xml')
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
-        if proc.returncode != 0 or not tmp.is_file() or tmp.stat().st_size < 1024:
-            err = (proc.stderr or proc.stdout or "ffmpeg failed")[-400:]
-            tmp.unlink(missing_ok=True)
-            return False, err
-        os.replace(tmp, path)
+        # Extract current tags
+        proc = subprocess.run([mkvextract, str(path), "tags", str(tags_xml)], 
+                            capture_output=True, text=True, timeout=30)
+        if proc.returncode != 0:
+            return False, f"mkvextract failed: {proc.stderr}"
+        
+        # Parse existing tags
+        import xml.etree.ElementTree as ET
+        tree = ET.parse(tags_xml)
+        root = tree.getroot()
+        
+        # Apply updates
+        for key, value in updates.items():
+            key_upper = key.upper()
+            found = False
+            for tag in root.findall('.//Tag'):
+                for simple in tag.findall('Simple'):
+                    name_elem = simple.find('Name')
+                    if name_elem is not None and name_elem.text == key_upper:
+                        string_elem = simple.find('String')
+                        if string_elem is not None:
+                            string_elem.text = str(value)
+                        found = True
+                        break
+                if found:
+                    break
+            
+            if not found:
+                # Create new tag at track level (TargetTypeValue 30)
+                new_tag = ET.SubElement(root, 'Tag')
+                targets = ET.SubElement(new_tag, 'Targets')
+                ttv = ET.SubElement(targets, 'TargetTypeValue')
+                ttv.text = '30'
+                simple = ET.SubElement(new_tag, 'Simple')
+                name = ET.SubElement(simple, 'Name')
+                name.text = key_upper
+                string = ET.SubElement(simple, 'String')
+                string.text = str(value)
+        
+        # Write merged tags
+        tree.write(tags_xml, encoding='utf-8', xml_declaration=True)
+        
+        # Apply tags using mkvpropedit
+        proc = subprocess.run([mkvpropedit, str(path), "--tags", f"all:{tags_xml}"], 
+                            capture_output=True, text=True, timeout=60)
+        if proc.returncode != 0:
+            return False, f"mkvpropedit failed: {proc.stderr}"
+        
         return True, None
     except Exception as exc:
-        tmp.unlink(missing_ok=True)
         return False, str(exc)
+    finally:
+        tags_xml.unlink(missing_ok=True)
+
+
+def _find_mkvtoolnix(name: str) -> str:
+    """Find MKVToolNix executable: bundled tools/ folder first, then install, then PATH."""
+    bundled = PLUGIN_DIR / "tools" / "mkvtoolnix" / name
+    if bundled.is_file():
+        return str(bundled)
+    pf = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
+    exe = pf / "MKVToolNix" / name
+    if exe.is_file():
+        return str(exe)
+    found = shutil.which(name)
+    if found:
+        return found
+    return ""
 
 
 def list_audio_paths(root_dir: str) -> List[str]:
@@ -442,7 +504,7 @@ def tag_support(filepath: str) -> Optional[str]:
         return f"Format {suffix or 'ohne Endung'} wird nicht unterstützt"
     if suffix in MATROSKA_EXTS:
         if not _ff_bin("ffprobe") or not _ff_bin("ffmpeg"):
-            return "ffmpeg/ffprobe fehlt, MKV/WebM kann nicht gelesen werden"
+            return "ffmpeg/ffprobe fehlt, MKV/WebM kann nicht gelesen werden — in den Einstellungen ffmpeg laden"
         return None
     if not mutagen_ready():
         return "mutagen not available"
@@ -2137,6 +2199,8 @@ class VDJHandler(BaseHTTPRequestHandler):
             self._handle_get_status()
         elif path == '/api/llm':
             self._send_json(llm_local.status())
+        elif path == '/api/tools':
+            self._send_json(tools_status())
         elif path == '/api/audio':
             self._handle_get_audio(params)
         elif path == '/api/check-update':
@@ -2157,7 +2221,8 @@ class VDJHandler(BaseHTTPRequestHandler):
         self._send_json(cfg)
 
     def _handle_health(self):
-        self._send_json({"status": "ok", "version": "V.0058"})
+        raw = (PLUGIN_DIR / "VERSION").read_text(encoding="utf-8").strip()
+        self._send_json({"status": "ok", "version": f"V.{raw}" if raw.isdigit() else raw})
 
     def _handle_get_files(self, params: Dict[str, List[str]]):
         target_dir = params.get('dir', [None])[0]
@@ -2347,6 +2412,8 @@ class VDJHandler(BaseHTTPRequestHandler):
             self._handle_row()
         elif path == '/api/llm/download':
             self._handle_llm_download()
+        elif path == '/api/tools/download':
+            self._handle_tools_download()
         elif path == '/api/llm/start':
             self._handle_llm_start()
         elif path == '/api/instruments':
@@ -2456,6 +2523,18 @@ class VDJHandler(BaseHTTPRequestHandler):
                     remaining -= len(chunk)
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             return
+
+    def _handle_tools_download(self):
+        body = self._parse_json_body()
+        if body is None:
+            return
+        which = body.get("which")
+        try:
+            started = start_tool_download(which)
+        except ValueError as exc:
+            self._send_json({"error": str(exc)}, 400)
+            return
+        self._send_json({"which": which, "started": started})
 
     def _handle_llm_download(self):
         body = self._parse_json_body()
@@ -2740,8 +2819,165 @@ def _kill_stale_servers() -> None:
             continue
 
 
+# ── Media-Tools (ffmpeg + MKVToolNix, Ordner tools/) ─────────────────────
+
+TOOLS_DIR = PLUGIN_DIR / "tools"
+FFMPEG_URL = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+MKVTOOLNIX_URL = "https://mkvtoolnix.download/windows/releases/104.0/mkvtoolnix-64-bit-104.0.7z"
+_tool_jobs: Dict[str, Dict[str, Any]] = {}
+_tool_lock = threading.Lock()
+
+
+def tools_status() -> Dict[str, Any]:
+    """Presence of the bundled media tools."""
+    return {
+        "ffmpeg": bool(_ff_bin("ffmpeg")),
+        "ffprobe": bool(_ff_bin("ffprobe")),
+        "mkvtoolnix": bool(_find_mkvtoolnix("mkvpropedit.exe")),
+        "tools_dir": str(TOOLS_DIR),
+        "jobs": {k: dict(v) for k, v in _tool_jobs.items()},
+    }
+
+
+def _tool_job(name: str, **fields) -> None:
+    with _tool_lock:
+        job = _tool_jobs.setdefault(name, {})
+        job.update(fields)
+
+
+def _download_file(url: str, dest: Path, name: str) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_suffix(dest.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=120) as resp, open(part, "wb") as out:
+        total = int(resp.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = resp.read(1024 * 256)
+            if not chunk:
+                break
+            out.write(chunk)
+            done += len(chunk)
+            _tool_job(name, bytes=done, total=total)
+    part.replace(dest)
+
+
+def _fetch_7za() -> Path:
+    """Portable 7zr.exe, needed to unpack the MKVToolNix .7z archive."""
+    exe = TOOLS_DIR / "7zr.exe"
+    if exe.is_file():
+        return exe
+    _tool_job("mkvtoolnix", state="downloading", detail="7zip")
+    _download_file("https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe", exe, "mkvtoolnix")
+    return exe
+
+
+def _install_ffmpeg() -> None:
+    _tool_job("ffmpeg", state="downloading", bytes=0, total=0, error="")
+    z = TOOLS_DIR / "ffmpeg.zip"
+    _download_file(FFMPEG_URL, z, "ffmpeg")
+    _tool_job("ffmpeg", state="extracting")
+    dest = TOOLS_DIR / "ffmpeg"
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    with zipfile.ZipFile(z) as zf:
+        zf.extractall(dest)
+    bins = list(dest.rglob("ffmpeg.exe"))
+    if not bins:
+        raise RuntimeError("ffmpeg.exe fehlt im Archiv")
+    bin_dir = bins[0].parent
+    for item in bin_dir.iterdir():
+        target = dest / "bin" / item.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if item.is_file():
+            shutil.copy2(item, target)
+    for sub in [d for d in dest.iterdir() if d.is_dir() and d.name != "bin"]:
+        shutil.rmtree(sub, ignore_errors=True)
+    z.unlink(missing_ok=True)
+    _tool_job("ffmpeg", state="done")
+    logger.info(f"ffmpeg installiert: {dest / 'bin' / 'ffmpeg.exe'}")
+
+
+def _install_mkvtoolnix() -> None:
+    _tool_job("mkvtoolnix", state="downloading", bytes=0, total=0, error="")
+    arc = TOOLS_DIR / "mkvtoolnix.7z"
+    _download_file(MKVTOOLNIX_URL, arc, "mkvtoolnix")
+    _tool_job("mkvtoolnix", state="extracting")
+    seven = _fetch_7za()  # 7zr.exe
+    dest = TOOLS_DIR / "mkvtoolnix"
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    proc = subprocess.run([str(seven), "x", f"-o{dest}", "-y", str(arc)],
+                          capture_output=True, text=True, timeout=300)
+    if proc.returncode != 0:
+        raise RuntimeError(f"7za rc={proc.returncode}: {(proc.stderr or '')[:200]}")
+    exe = next(dest.rglob("mkvpropedit.exe"), None)
+    if exe is None:
+        raise RuntimeError("mkvpropedit.exe fehlt im Archiv")
+    if exe.parent != dest:
+        for item in exe.parent.iterdir():
+            shutil.move(str(item), str(dest / item.name))
+        for sub in [d for d in dest.iterdir() if d.is_dir()]:
+            shutil.rmtree(sub, ignore_errors=True)
+    arc.unlink(missing_ok=True)
+    _tool_job("mkvtoolnix", state="done")
+    logger.info(f"MKVToolNix installiert: {dest}")
+
+
+def _bundled_tool(kind: str, name: str) -> bool:
+    """True only if the tool is present in the plugin's own tools/ folder."""
+    base = TOOLS_DIR / ("ffmpeg/bin" if kind == "ffmpeg" else "mkvtoolnix")
+    return (base / name).is_file()
+
+
+def ensure_media_tools() -> None:
+    """Download missing media tools into tools/. Safe to call at startup."""
+    if not _bundled_tool("ffmpeg", "ffmpeg.exe") or not _bundled_tool("ffmpeg", "ffprobe.exe"):
+        try:
+            print("ffmpeg fehlt - wird geladen...")
+            _install_ffmpeg()
+            print("ffmpeg OK")
+        except Exception as exc:
+            _tool_job("ffmpeg", state="error", error=str(exc))
+            logger.error(f"ffmpeg-Download fehlgeschlagen: {exc}")
+            print(f"ffmpeg-Download fehlgeschlagen: {exc}")
+    if not _bundled_tool("mkvtoolnix", "mkvpropedit.exe"):
+        try:
+            print("MKVToolNix fehlt - wird geladen...")
+            _install_mkvtoolnix()
+            print("MKVToolNix OK")
+        except Exception as exc:
+            _tool_job("mkvtoolnix", state="error", error=str(exc))
+            logger.error(f"MKVToolNix-Download fehlgeschlagen: {exc}")
+            print(f"MKVToolNix-Download fehlgeschlagen: {exc}")
+
+
+def start_tool_download(which: str) -> bool:
+    """Start a background (re)download of one media tool. Returns False if already running."""
+    if which not in ("ffmpeg", "mkvtoolnix"):
+        raise ValueError("unbekanntes Tool")
+    with _tool_lock:
+        if _tool_jobs.get(which, {}).get("state") in ("downloading", "extracting"):
+            return False
+        _tool_jobs[which] = {"state": "downloading", "error": ""}
+    target = _install_ffmpeg if which == "ffmpeg" else _install_mkvtoolnix
+
+    def run():
+        try:
+            target()
+        except Exception as exc:
+            _tool_job(which, state="error", error=str(exc))
+            logger.error(f"Tool-Download {which} fehlgeschlagen: {exc}")
+
+    threading.Thread(target=run, daemon=True).start()
+    return True
+
+
 def prepare_runtime() -> None:
     print("Pruefe Abhaengigkeiten...")
+    ensure_media_tools()
     # GPU-Erkennung: wählt die richtige llama.cpp-Build (CUDA nur für NVIDIA,
     # Vulkan deckt AMD/Intel/sonstiges ab)
     gpu = llm_local.detect_gpu()
