@@ -3,6 +3,8 @@ runtime/
 tools/
 *.mkv
 *.webm
+server_stdout.log
+test_final.py
 _GENRE fehlt/
 __pycache__/
 *.pyc

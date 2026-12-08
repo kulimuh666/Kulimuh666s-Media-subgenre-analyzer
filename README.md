@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0059**: ffmpeg und MKVToolNix liegen unter tools/ und werden beim Start nachgeladen. Einstellungen haben die Buttons ffmpeg laden und MKVToolNix laden.
+
 **V.0058**: Fix:analyze_single_track ruft jetzt add_track auf, damit der Track im State existiert (nach /api/row). Artist und Titel werden korrekt in der GUI aktualisiert.
 
 **V.0057**: Fix: GUI-Refresh aktualisiert die Datei-Spalte jetzt korrekt mit Artist und Titel nach der Analyse.
@@ -114,6 +116,8 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 ## English
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
+
+**V.0059**: ffmpeg and MKVToolNix live under tools/ and are downloaded at startup if missing. Settings has the buttons ffmpeg laden and MKVToolNix laden.
 
 **V.0056**: MKV files preserve their ARTIST tag through all write operations (genre, subgenres, year, instruments, user 1). The GUI now correctly updates the file column with artist and title after analysis.
 
