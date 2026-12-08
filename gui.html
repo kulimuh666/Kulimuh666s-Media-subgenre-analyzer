@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0062</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0063</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -125,6 +125,23 @@ td.file-cell {
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+button.panel-header.fold {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-align: left;
+}
+button.panel-header.fold::before { content: '▾'; width: 1em; }
+.is-collapsed > button.panel-header.fold::before { content: '▸'; }
+.is-collapsed > .fold-body { display: none; }
+.fold-sub { padding: 6px 16px; font-size: 11px; background: transparent; }
 .config-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -142,7 +159,8 @@ td.file-cell {
 .folder-row button { white-space: nowrap; }
 .query-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0 16px 8px; }
 .filter-hint { margin: 0 16px 12px; color: var(--text-secondary); font-size: 12px; }
-.freeze-check { display: flex; align-items: center; gap: 6px; padding: 0 16px 8px; color: var(--text-secondary); font-size: 12px; cursor: pointer; user-select: none; }
+.freeze-row { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 16px 8px; }
+.freeze-check { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; cursor: pointer; user-select: none; }
 .freeze-check input { cursor: pointer; }
 tr.filter-hide { display: none; }
 .field input, .field select {
@@ -363,7 +381,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0062</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0063</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -382,8 +400,9 @@ body { padding-bottom: 52px; }
 <div class="container">
 
   <!-- Config Panel -->
-  <div class="panel">
-    <div class="panel-header" data-i18n="config">⚙ Konfiguration</div>
+  <div class="panel" id="foldLauf">
+    <button type="button" class="panel-header fold" data-i18n="config" onclick="toggleFold('foldLauf')">⚙ Lauf</button>
+    <div class="fold-body">
     <div class="config-grid">
       <div class="field">
         <label for="targetFolder" data-i18n="targetFolder">Ziel-Ordner</label>
@@ -419,11 +438,15 @@ body { padding-bottom: 52px; }
         <div class="progress-bar-fill" id="progressFill"></div>
       </div>
     </div>
+    </div>
   </div>
 
   <!-- Results Table -->
   <div class="panel panel-results">
     <div class="panel-header" data-i18n="results">📊 Ergebnisse</div>
+    <div id="foldFilter">
+    <button type="button" class="panel-header fold fold-sub" data-i18n="foldFilter" onclick="toggleFold('foldFilter')">Filter</button>
+    <div class="fold-body">
     <div class="query-filter">
       <div class="field">
         <label for="filterGenre" data-i18n="filterGenre">Genre</label>
@@ -461,11 +484,19 @@ body { padding-bottom: 52px; }
         </select>
       </div>
     </div>
+    <div class="freeze-row">
     <label class="freeze-check" id="freezeOrderLabel">
       <input type="checkbox" id="freezeOrder" onchange="applyQuery()">
       <span data-i18n="freezeOrder">Reihenfolge festhalten</span>
     </label>
+    <label class="freeze-check" id="diffOnlyLabel">
+      <input type="checkbox" id="diffOnly" onchange="applyQuery()">
+      <span data-i18n="diffOnly">Nur wenn Genre und Subgenre unterschiedlich</span>
+    </label>
+    </div>
     <p class="filter-hint" data-i18n="filterHint">* zeigt alle. Ein leeres Feld zeigt nur leere Zellen. Techno heißt enthalten, -techno heißt nicht enthalten.</p>
+    </div>
+    </div>
     <div class="table-wrap">
       <table id="resultsTable">
         <thead>
@@ -489,9 +520,9 @@ body { padding-bottom: 52px; }
   </div>
 
   <!-- Console Log -->
-  <div class="panel" style="flex-shrink:0;">
-    <div class="panel-header" data-i18n="console">📟 Konsole</div>
-    <div class="console-wrap" id="console"></div>
+  <div class="panel" id="foldConsole" style="flex-shrink:0;">
+    <button type="button" class="panel-header fold" data-i18n="console" onclick="toggleFold('foldConsole')">📟 Konsole</button>
+    <div class="console-wrap fold-body" id="console"></div>
   </div>
 
 </div>
@@ -523,6 +554,8 @@ const I18N = {
     filterGenre: 'Filter Genre', filterSub: 'Filter Subgenres', filterAlbum: 'Filter Album Artist', filterStatus: 'Filter Status',
     filterPlaceholder: 'Techno  -hard', filterStatusPlaceholder: 'Wartend  -fehler', filterHint: '* zeigt alle. Ein leeres Feld zeigt nur leere Zellen. Techno heißt enthalten, -techno heißt nicht enthalten.',
     sortBy: 'Sortierung', sortDir: 'Richtung', sortNone: 'Keine', sortAsc: 'A → Z', sortDesc: 'Z → A', freezeOrder: 'Reihenfolge festhalten',
+    diffOnly: 'Nur wenn Genre und Subgenre unterschiedlich',
+    foldFilter: 'Filter',
     localBtn: 'Local', apiBtn: 'API', bothBtn: 'Beide',
     results: '📊 Ergebnisse', file: 'Datei',    genre: 'Genre', subgenres: 'Subgenres', user1: 'User 1', albumArtist: 'Album Artist', year: 'Jahr', status: 'Status',
     emptyResults: 'Noch keine Ergebnisse — Starte die Analyse.', console: '📟 Konsole',
@@ -557,6 +590,8 @@ const I18N = {
     filterGenre: 'Filter genre', filterSub: 'Filter subgenres', filterAlbum: 'Filter album artist', filterStatus: 'Filter status',
     filterPlaceholder: 'Techno  -hard', filterStatusPlaceholder: 'Waiting  -error', filterHint: '* shows all. An empty field shows only empty cells. Techno means contains, -techno means does not contain.',
     sortBy: 'Sort by', sortDir: 'Direction', sortNone: 'None', sortAsc: 'A → Z', sortDesc: 'Z → A', freezeOrder: 'Freeze order',
+    diffOnly: 'Only when genre and subgenre differ',
+    foldFilter: 'Filter',
     localBtn: 'Local', apiBtn: 'API', bothBtn: 'Both',
     results: '📊 Results', file: 'File',    genre: 'Genre', subgenres: 'Subgenres', user1: 'User 1', albumArtist: 'Album artist', year: 'Year', status: 'Status',
     emptyResults: 'No results yet — start the analysis.', console: '📟 Console',
@@ -987,6 +1022,43 @@ function rowSortValue(row, col) {
   return '';
 }
 
+function toggleFold(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const collapsed = !el.classList.contains('is-collapsed');
+  el.classList.toggle('is-collapsed', collapsed);
+  const btn = el.querySelector('button.fold');
+  if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('vdj.fold') || '{}'); } catch {}
+  saved[id] = collapsed;
+  localStorage.setItem('vdj.fold', JSON.stringify(saved));
+}
+
+function restoreFolds() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('vdj.fold') || '{}'); } catch {}
+  ['foldLauf', 'foldFilter', 'foldConsole'].forEach(id => {
+    if (!saved[id]) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('is-collapsed');
+    const btn = el.querySelector('button.fold');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function tagList(value) {
+  return String(value || '').split('/').map(part => part.toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean).sort();
+}
+
+function tagsDiffer(a, b) {
+  const left = tagList(a);
+  const right = tagList(b);
+  if (left.length !== right.length) return true;
+  return left.some((item, i) => item !== right[i]);
+}
+
 function applyQuery() {
   const body = $('resultsBody');
   if (!body) return;
@@ -1002,7 +1074,8 @@ function applyQuery() {
     const ok = textMatches(cellText(cells[3]), genreQ)
       && textMatches(cellText(cells[4]), subQ)
       && textMatches(cellText(cells[5]), albumQ)
-      && textMatches(statusText(row), statusQ);
+      && textMatches(statusText(row), statusQ)
+      && (!$('diffOnly')?.checked || tagsDiffer(cellText(cells[3]), cellText(cells[4])));
     row.classList.toggle('filter-hide', !ok);
   });
   const freeze = $('freezeOrder')?.checked;
@@ -1475,6 +1548,7 @@ async function doUpdate() {
 // Init
 log(t('appLoaded'), 'info');
 restoreSettings();
+restoreFolds();
 applyI18n();
 $('targetFolder').addEventListener('change', saveSettings);
 $('limit').addEventListener('change', saveSettings);

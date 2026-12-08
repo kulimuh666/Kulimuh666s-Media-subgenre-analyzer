@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0063**: Neben „Reihenfolge festhalten“ gibt es „Nur wenn Genre und Subgenre unterschiedlich“. Lauf, Filter und Konsole klappen über die Überschrift ein.
+
 **V.0062**: Die Dateiliste scrollt in ihrem eigenen Bereich und springt nicht mehr. Das Log bleibt stehen, wenn man hochscrollt.
 
 **V.0061**: Die Dateiliste kommt in Paketen. Eine große Bibliothek blockiert die Tabelle nicht mehr.
@@ -65,6 +67,7 @@ Die **ERGEBNISSE-Queryzeile = Row** (Filter- und Sortier-Leiste + Tabellenzeilen
 | Sortierung | Keine / Datei / Genre / Subgenres / Album Artist / Jahr / Status |
 | Richtung | A → Z (aufsteigend) / Z → A (absteigend) |
 | Reihenfolge festhalten | friert die aktuelle Sortierung ein, statt sie bei jeder Auto-Aktualisierung neu zu mischen |
+| Nur wenn Genre und Subgenre unterschiedlich | zeigt nur Zeilen, deren Genre- und Subgenre-Einträge sich unterscheiden |
 | Checkbox | Auswahl für „Markierte analysieren" |
 | # | Zeilennummer (sortiert) |
 | DATEI | Dateiname (Hover: voller Pfad) |
@@ -121,6 +124,8 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
 
+**V.0063**: Next to Freeze order there is "Only when genre and subgenre differ". Run, filter and console fold via their heading.
+
 **V.0062**: The file list scrolls in its own area and no longer jumps. The log stays put when you scroll up.
 
 **V.0061**: The file list arrives in batches. A large library no longer blocks the table.
@@ -167,6 +172,7 @@ The **results query row = Row** (filter/sort bar + per-track row table) describe
 | Sortierung | Keine / Datei / Genre / Subgenres / Album Artist / Jahr / Status |
 | Richtung | A → Z (ascending) / Z → A (descending) |
 | Reihenfolge festhalten | freezes the current sort instead of re-mixing it on every auto-update |
+| Only when genre and subgenre differ | shows only rows whose genre and subgenre entries differ |
 | Checkbox | selection for "Markierte analysieren" |
 | # | row number (sorted) |
 | DATEI | file name (hover: full path) |
