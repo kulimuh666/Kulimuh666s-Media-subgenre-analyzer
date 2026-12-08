@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0061</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0062</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -28,7 +28,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
   background: var(--bg-primary);
   color: var(--text-primary);
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -92,11 +93,18 @@ td.file-cell {
 /* ── Layout ── */
 .container {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 16px 24px;
   gap: 16px;
-  overflow-y: auto;
+  overflow: hidden;
+}
+.panel-results {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* ── Config Panel ── */
@@ -106,6 +114,7 @@ td.file-cell {
   border-radius: 8px;
   overflow: hidden;
 }
+.container > .panel:not(.panel-results) { flex-shrink: 0; }
 .panel-header {
   padding: 10px 16px;
   background: var(--bg-tertiary);
@@ -199,14 +208,24 @@ button:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 }
 
 /* ── Results Table ── */
-.table-wrap { overflow-x: auto; }
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 .check-col { width: 32px; text-align: center; padding-left: 8px; padding-right: 4px; }
 thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   text-align: left;
   padding: 8px 12px;
   background: var(--bg-tertiary);
@@ -314,9 +333,11 @@ body { padding-bottom: 52px; }
 /* ── Console / Log ── */
 .console-wrap {
   flex: 1;
-  min-height: 200px;
-  max-height: 35vh;
+  min-height: 120px;
+  max-height: 28vh;
   overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
   padding: 12px;
   font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
   font-size: 12px;
@@ -342,7 +363,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0061</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0062</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -401,7 +422,7 @@ body { padding-bottom: 52px; }
   </div>
 
   <!-- Results Table -->
-  <div class="panel">
+  <div class="panel panel-results">
     <div class="panel-header" data-i18n="results">📊 Ergebnisse</div>
     <div class="query-filter">
       <div class="field">
@@ -617,12 +638,13 @@ const $ = id => document.getElementById(id);
 // ── Logging ──
 function log(msg, level = 'info') {
   const consoleEl = $('console');
+  const stick = consoleEl.scrollHeight - consoleEl.scrollTop - consoleEl.clientHeight < 48;
   const entry = document.createElement('div');
   entry.className = `log-entry log-${level}`;
   const now = new Date().toLocaleTimeString(lang === 'en' ? 'en-GB' : 'de-DE');
   entry.innerHTML = `<span class="log-time">[${now}]</span>${escapeHtml(msg)}`;
   consoleEl.appendChild(entry);
-  consoleEl.scrollTop = consoleEl.scrollHeight;
+  if (stick) consoleEl.scrollTop = consoleEl.scrollHeight;
 }
 
 function escapeHtml(str) {
@@ -825,7 +847,12 @@ async function startAnalysis(onlyMarked, forceMode) {
           seenTracks.add('analyzing:' + track.filepath);
           log(t('analyzing', {name: track.filename}), 'info');
           const row = document.querySelector(`tr[data-fp="${cssEscape(track.filepath)}"]`);
-          if (row) row.parentNode.prepend(row);
+          if (row) {
+            const scroller = row.closest('.table-wrap');
+            const top = scroller ? scroller.scrollTop : 0;
+            row.parentNode.prepend(row);
+            if (scroller && top > 40) scroller.scrollTop = top;
+          }
         }
       });
 
@@ -979,9 +1006,12 @@ function applyQuery() {
     row.classList.toggle('filter-hide', !ok);
   });
   const freeze = $('freezeOrder')?.checked;
+  const scroller = document.querySelector('.table-wrap');
+  const top = scroller ? scroller.scrollTop : 0;
   if (col && !freeze) {
     rows.sort((a, b) => dir * rowSortValue(a, col).localeCompare(rowSortValue(b, col), 'de', { numeric: true, sensitivity: 'base' }));
     rows.forEach(row => body.appendChild(row));
+    if (scroller) scroller.scrollTop = top;
   }
   let n = 0;
     // Renumber in current DOM order.
@@ -1448,6 +1478,11 @@ restoreSettings();
 applyI18n();
 $('targetFolder').addEventListener('change', saveSettings);
 $('limit').addEventListener('change', saveSettings);
+$('limit').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const scroller = document.querySelector('.table-wrap');
+  if (scroller) scroller.scrollTop += e.deltaY;
+}, { passive: false });
 loadConfig().then(loadFiles);
 checkHealth();
 checkUpdate();

@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0062**: Die Dateiliste scrollt in ihrem eigenen Bereich und springt nicht mehr. Das Log bleibt stehen, wenn man hochscrollt.
+
 **V.0061**: Die Dateiliste kommt in Paketen. Eine große Bibliothek blockiert die Tabelle nicht mehr.
 
 **V.0059**: ffmpeg und MKVToolNix liegen unter tools/ und werden beim Start nachgeladen. Einstellungen haben die Buttons ffmpeg laden und MKVToolNix laden.
@@ -118,6 +120,8 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 ## English
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
+
+**V.0062**: The file list scrolls in its own area and no longer jumps. The log stays put when you scroll up.
 
 **V.0061**: The file list arrives in batches. A large library no longer blocks the table.
 
