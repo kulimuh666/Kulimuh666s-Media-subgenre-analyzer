@@ -19,7 +19,14 @@
   <h1>Versionen</h1>
   <p>Jede Änderung bekommt eine neue Nummer. Die aktuelle steht in <code>VERSION</code> und in der Überschrift.</p>
 
-      <h2>V.0057</h2>
+          <h2>V.0058</h2>
+    <ul>
+      <li>Fix: analyze_single_track ruft jetzt add_track auf, damit der Track im State existiert (nach /api/row)</li>
+      <li>Fix: Artist und Titel werden korrekt in der GUI aktualisiert</li>
+      <li>Fix: /api/status liefert jetzt Tracks nach der Einzelanalyse</li>
+    </ul>
+    
+<h2>V.0057</h2>
     <ul>
       <li>Fix: GUI-Refresh aktualisiert die Datei-Spalte jetzt korrekt mit Artist und Titel nach der Analyse</li>
       <li>Fix: refreshShown übergibt artist und title korrekt an updateResultRow</li>

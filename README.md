@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0058**: Fix:analyze_single_track ruft jetzt add_track auf, damit der Track im State existiert (nach /api/row). Artist und Titel werden korrekt in der GUI aktualisiert.
+
 **V.0057**: Fix: GUI-Refresh aktualisiert die Datei-Spalte jetzt korrekt mit Artist und Titel nach der Analyse.
 
 **V.0056**: MKV-Dateien behalten ihren ARTIST-Tag durch alle Schreiboperationen (Genre, Subgenres, Jahr, Instrumente, User 1). Die GUI aktualisiert die Datei-Spalte jetzt korrekt mit Artist und Titel nach der Analyse.
