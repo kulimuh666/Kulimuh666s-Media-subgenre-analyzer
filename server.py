@@ -172,6 +172,7 @@ def save_config(cfg: Dict[str, Any]) -> None:
 # ── State Manager (inline, from state_manager.py) ───────────────────────
 
 _state_lock = threading.Lock()
+_state_io_lock = threading.Lock()
 _auto_save_timer: Optional[threading.Timer] = None
 _auto_save_running = False
 _state_data: Dict[str, Any] = {
@@ -202,14 +203,34 @@ def load_state() -> Dict[str, Any]:
 
 
 def save_state() -> Path:
+    """Write state.json. A locked file must not kill the analysis thread."""
     with _state_lock:
         _state_data["last_update"] = datetime.now(timezone.utc).isoformat()
         data_to_write = dict(_state_data)
-    tmp = STATE_PATH.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data_to_write, fh, indent=2, ensure_ascii=False)
-    tmp.replace(STATE_PATH)
-    return STATE_PATH
+    payload = json.dumps(data_to_write, indent=2, ensure_ascii=False)
+    tmp = STATE_PATH.with_name(f".state.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        with _state_io_lock:
+            tmp.write_text(payload, encoding="utf-8")
+            last_err: Optional[BaseException] = None
+            for attempt in range(6):
+                try:
+                    tmp.replace(STATE_PATH)
+                    return STATE_PATH
+                except PermissionError as exc:
+                    last_err = exc
+                    time.sleep(0.05 * (attempt + 1))
+            logger.warning("state.json gesperrt (%s), Lauf geht weiter", last_err)
+            return STATE_PATH
+    except OSError as exc:
+        logger.warning("state.json nicht geschrieben (%s), Lauf geht weiter", exc)
+        return STATE_PATH
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
 
 
 def get_state_copy() -> Dict[str, Any]:
@@ -3021,7 +3042,8 @@ def prepare_runtime() -> None:
 def main():
     """Start the VDJ Analyzer HTTP server."""
     print("=" * 60)
-    print("Kulimuh666's Media Subgenre Analyzer Server V.0046")
+    ver = (PLUGIN_DIR / "VERSION").read_text(encoding="utf-8").strip() if (PLUGIN_DIR / "VERSION").is_file() else "?"
+    print(f"Kulimuh666's Media Subgenre Analyzer Server V.{ver}")
     print("=" * 60)
     prepare_runtime()
 
