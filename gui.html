@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0065</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0066</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -381,7 +381,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0065</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0066</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -571,7 +571,7 @@ const I18N = {
     stopped: 'Analyse gestoppt.', playingLog: 'Spiele: {name}', explorer: 'Explorer: {name}',
     explorerFail: 'Explorer öffnen fehlgeschlagen: {msg}', noSubgenres: 'Keine Subgenres zum Übernehmen.',
     genreWritten: 'Genre geschrieben: {name} → {genres}', genreFail: 'Genre schreiben fehlgeschlagen: {msg}',
-    genreOk: 'OK: Subgenres ins Genre', genreOkNone: 'Keine sichtbare OK-Zeile, deren Subgenre vom Genre abweicht.',
+    genreOk: 'OK: Subgenres ins Genre', genreOkNone: 'Keine sichtbare Zeile mit Status OK und Subgenre.',
     genreOkStart: 'Schreibe Subgenres ins Genre: {n} Dateien.', genreOkDone: 'Genre aus Subgenres: {ok} geschrieben, {fail} Fehler.',
     genreSaved: 'Genre geändert: {name} → {genre}', genreCleared: 'Genre gelöscht: {name}',
     mutagenOk: 'mutagen geladen', mutagenMissing: 'mutagen fehlt', mutagenUnknown: 'mutagen-Status unbekannt (alter Server)',
@@ -609,7 +609,7 @@ const I18N = {
     stopped: 'Analysis stopped.', playingLog: 'Playing: {name}', explorer: 'Explorer: {name}',
     explorerFail: 'Could not open Explorer: {msg}', noSubgenres: 'No subgenres to apply.',
     genreWritten: 'Genre written: {name} → {genres}', genreFail: 'Could not write genre: {msg}',
-    genreOk: 'OK: subgenres into genre', genreOkNone: 'No visible OK row whose subgenre differs from the genre.',
+    genreOk: 'OK: subgenres into genre', genreOkNone: 'No visible OK row with a subgenre.',
     genreOkStart: 'Writing subgenres into genre: {n} files.', genreOkDone: 'Genre from subgenres: {ok} written, {fail} failed.',
     genreSaved: 'Genre changed: {name} → {genre}', genreCleared: 'Genre cleared: {name}',
     mutagenOk: 'mutagen loaded', mutagenMissing: 'mutagen missing', mutagenUnknown: 'mutagen status unknown (old server)',
@@ -1308,8 +1308,7 @@ async function applyGenreOk() {
   const rows = [...document.querySelectorAll('#resultsBody tr[data-fp]:not(.filter-hide)')].filter(row => {
     if (row.dataset.status !== 'success') return false;
     const sub = (row.dataset.subgenres || '').trim();
-    if (!sub) return false;
-    return tagsDiffer(cellText(row.querySelectorAll('td')[3]), sub);
+    return !!sub;
   });
   if (!rows.length) { log(t('genreOkNone'), 'warn'); return; }
   const btn = $('btnGenreOk');
