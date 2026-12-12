@@ -1728,13 +1728,6 @@ def analyze_single_track(filepath: str, dry_run: bool, force: bool = False, mode
     # Ensure track exists in state (for /api/row calls)
     add_track(filepath)
     set_status(filepath, 'analyzing', genre=genre, artist=tags.get('artist', '') or '', title=tags.get('title', '') or '')
-    composer_raw = tags.get('composer', '') or ''
-
-    # Skip only when both composer and year are already written
-    if not force and composer_raw.strip() and str(tags.get('date', '')).strip():
-        logger.info(f"Skipped (composer and year set): {filepath}")
-        set_status(filepath, 'skipped', genre=genre, subgenres=composer_raw.strip(), jahr=tags.get('date'))
-        return {'status': 'skipped', 'display': display, 'reason': 'composer and year set'}
 
     artist = tags.get('artist', '') or '(no artist)'
     title = tags.get('title', '') or '(no title)'
@@ -2337,7 +2330,7 @@ class VDJHandler(BaseHTTPRequestHandler):
                 row["status"] = "unsupported"
                 row["error"] = support_error
             else:
-                row["status"] = "skipped" if (composer and year) else "pending"
+                row["status"] = "pending"
             shown.append(row)
         logger.info(f"files done scanned={scanned} shown={len(shown)} more={more}")
         self._send_json({
