@@ -1990,7 +1990,7 @@ def run_instruments(files: List[str]):
     set_analyzing(False)
 
 
-def run_analysis(target_dir: str, dry_run: bool = False, limit: Optional[int] = None, files: Optional[List[str]] = None):
+def run_analysis(target_dir: str, dry_run: bool = False, limit: Optional[int] = None, files: Optional[List[str]] = None, force: bool = False):
     """Run analysis on all tracks in target_dir (called from background thread)."""
     global _state_data
 
@@ -2049,7 +2049,7 @@ def run_analysis(target_dir: str, dry_run: bool = False, limit: Optional[int] = 
             logger.info(f"Analysis cancelled at {i}/{total}")
             break
 
-        result = analyze_single_track(filepath, dry_run)
+        result = analyze_single_track(filepath, dry_run, force=force)
         completed += 1
 
         status = result.get('status', 'unknown')
@@ -2800,6 +2800,7 @@ class VDJHandler(BaseHTTPRequestHandler):
 
         # Start analysis in background thread
         picked = body.get("files") if isinstance(body.get("files"), list) else None
+        force = bool(body.get("force"))
         forced = body.get("mode")
         forced_model = body.get("audio_model")
         global _job_mode, _job_model
@@ -2807,7 +2808,7 @@ class VDJHandler(BaseHTTPRequestHandler):
         _job_model = forced_model if forced_model in ("effnet", "maest", "both") else None
         t = threading.Thread(
             target=run_analysis,
-            args=(target_dir, dry_run, limit, picked),
+            args=(target_dir, dry_run, limit, picked, force),
             daemon=True,
         )
         t.start()
