@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Hilfe — Kulimuh666's Media Subgenre Analyzer V.0064</title>
+<title>Hilfe — Kulimuh666's Media Subgenre Analyzer V.0065</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
@@ -33,7 +33,7 @@
     </div>
   </div>
   <div data-lang-block="de">
-  <h1>Kulimuh666's Media Subgenre Analyzer V.0064</h1>
+  <h1>Kulimuh666's Media Subgenre Analyzer V.0065</h1>
   <p>Schreibt Subgenres und das Erscheinungsjahr in Audio-Dateien. Die Dateien bleiben auf dem PC, auf dem der Tool-Server läuft. Hermes liefert nur die Einschätzung.</p>
 
   <h2>Zwei Adressen, zwei Aufgaben</h2>
@@ -55,7 +55,7 @@
     <li>Subgenres werden mit Leerzeichen um den Schrägstrich geschrieben: Genre1 / Genre2.</li>
     <li>Über der Liste filtern Genre, Subgenres, Album Artist und Status. * ist der Standard und zeigt alle. Ein leeres Feld zeigt nur leere Zellen. Techno oder Wartend heißt enthalten, -techno oder -fehler heißt nicht enthalten. „Nur wenn Genre und Subgenre unterschiedlich“ blendet Zeilen aus, deren Genre- und Subgenre-Einträge gleich sind. Lauf, Filter und Konsole klappen über die Überschrift ein. Sortierung ist A bis Z oder Z bis A, auch für Status.</li>
     <li>Analyseart Audio hört die ganze Datei, nicht nur drei Ausschnitte, und schreibt die erkannten Discogs-Stile in die Subgenres-Spalte und ins Komponist-Feld. Techno, Hard Techno, Minimal Techno, Schranz, Industrial, Psytrance, Goa Trance, Tech Trance, Progressive Trance und weitere, wenn das Modell sie hört. Das Genre-Feld bleibt unangetastet. Den passenden Text übernimmst du mit dem Genre-Button. Websuche und Direkt bleiben die anderen Analysearten.</li>
-    <li>▶ spielt ab und wird zu ⏸. Ordner öffnet den Explorer. Der Stift neben dem Genre öffnet ein Fenster mit dem ganzen Genre-Text und schreibt ihn direkt in die Datei. Genre übernimmt die Subgenres ins Genre-Feld.</li>
+    <li>▶ spielt ab und wird zu ⏸. Ordner öffnet den Explorer. Der Stift neben dem Genre öffnet ein Fenster mit dem ganzen Genre-Text und schreibt ihn direkt in die Datei. Genre übernimmt die Subgenres ins Genre-Feld. „OK: Subgenres ins Genre“ macht das für alle sichtbaren Zeilen mit Status OK, deren Einträge sich unterscheiden.</li>
   </ol>
 
   <h2>Formate</h2>
@@ -91,7 +91,7 @@ API_SERVER_PORT=8642</pre>
   <p>Oder <code>start_gui.bat</code> im selben Ordner. Vor dem Port prüft das Server-Fenster mutagen und installiert av, numpy und onnxruntime in ein Python 3.11–3.14. Audio-Modelle laden holt EffNet, MAEST und Jamendo-Instrumente nach <code>models</code>. Instrumente gehen nach Album Artist. Eine erkannte Gitarre oder ein anderes auffälliges Instrument ersetzt Drums und Synth. <code>analyze.log</code>, <code>config.json</code> und <code>state.json</code> entstehen neben <code>server.py</code>, nicht in einem festen Temp-Ordner. Fenster nicht schließen. Port 8765.</p>
   </div>
   <div data-lang-block="en">
-  <h1>Kulimuh666's Media Subgenre Analyzer V.0064</h1>
+  <h1>Kulimuh666's Media Subgenre Analyzer V.0065</h1>
   <p>Writes subgenres and the release year into audio files. The files stay on the PC that runs the tool server. Hermes only returns the judgement.</p>
   <h2>Language</h2>
   <p>The flags at the top right switch German and English. The choice is shared with the app and kept. German is the default.</p>
@@ -105,7 +105,7 @@ API_SERVER_PORT=8642</pre>
     <li>Instrument analysis listens to every file in the list and writes the instruments to album artist, not User 1. Names from Ignore instruments are dropped. The default is Bass, Synthesizer, Drums. If nothing remains, the tag is cleared.</li>
     <li>Subgenres are written with spaces around the slash: Genre1 / Genre2.</li>
     <li>Above the list, filter genre, subgenres, album artist and status. * is the default and shows all. An empty field shows only empty cells. Techno or Waiting means contains, -techno or -error means does not contain. "Only when genre and subgenre differ" hides rows whose genre and subgenre entries match. Run, filter and console fold via their heading. Sort is A to Z or Z to A, including status.</li>
-    <li>▶ plays and turns into ⏸. The pencil next to Genre opens a window with the full genre text and writes it to the file. Genre copies the subgenres into that field.</li>
+    <li>▶ plays and turns into ⏸. The pencil next to Genre opens a window with the full genre text and writes it to the file. Genre copies the subgenres into that field. "OK: subgenres into genre" does that for every visible row with status OK whose entries differ.</li>
   </ol>
   <h2>Formats</h2>
   <p>Supported: mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm. m4a and mp4, including a video track, are read and written as MP4. ffmpeg reads MKV and WebM. MKVToolNix writes the tags without clearing the artist. If ffmpeg or MKVToolNix is missing, the server downloads it into <code>tools/</code> at startup. The same buttons are on the settings page: ffmpeg laden, MKVToolNix laden. YouTube categories (Music, People &amp; Blogs and others) do not count as a genre on MP4, MKV and WebM, so those files stay in the query and in Load new data.</p>

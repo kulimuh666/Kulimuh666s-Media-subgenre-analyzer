@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0064</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0065</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -381,7 +381,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0064</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0065</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -422,6 +422,7 @@ body { padding-bottom: 52px; }
       <button class="btn-start" id="btnStart" onclick="startAnalysis(false)" data-i18n="analyzeAll">Alle analysieren</button>
       <button class="btn-start" id="btnMarked" onclick="startAnalysis(true)" data-i18n="analyzeMarked">Markierte analysieren</button>
       <button class="btn-start" id="btnInstruments" onclick="startAnalysis(false, 'instruments')" data-i18n="instruments">Instrumentanalyse</button>
+      <button class="btn-stop" id="btnGenreOk" onclick="applyGenreOk()" data-i18n="genreOk">OK: Subgenres ins Genre</button>
       <button class="btn-stop" id="btnStop" onclick="stopAnalysis()" disabled>⏹ Stop</button>
       <button class="btn-stop" id="btnReload" onclick="loadFiles()" data-i18n="reload">↻ Aktualisieren</button>
       <button class="btn-stop" id="btnNext" onclick="loadFiles('next')" data-i18n="loadNew">Neue Daten laden</button>
@@ -570,6 +571,8 @@ const I18N = {
     stopped: 'Analyse gestoppt.', playingLog: 'Spiele: {name}', explorer: 'Explorer: {name}',
     explorerFail: 'Explorer öffnen fehlgeschlagen: {msg}', noSubgenres: 'Keine Subgenres zum Übernehmen.',
     genreWritten: 'Genre geschrieben: {name} → {genres}', genreFail: 'Genre schreiben fehlgeschlagen: {msg}',
+    genreOk: 'OK: Subgenres ins Genre', genreOkNone: 'Keine sichtbare OK-Zeile, deren Subgenre vom Genre abweicht.',
+    genreOkStart: 'Schreibe Subgenres ins Genre: {n} Dateien.', genreOkDone: 'Genre aus Subgenres: {ok} geschrieben, {fail} Fehler.',
     genreSaved: 'Genre geändert: {name} → {genre}', genreCleared: 'Genre gelöscht: {name}',
     mutagenOk: 'mutagen geladen', mutagenMissing: 'mutagen fehlt', mutagenUnknown: 'mutagen-Status unbekannt (alter Server)',
     serverOk: 'Server erreichbar, {mutagen}.{python}', serverStatus: 'Server antwortet mit {status}.',
@@ -606,6 +609,8 @@ const I18N = {
     stopped: 'Analysis stopped.', playingLog: 'Playing: {name}', explorer: 'Explorer: {name}',
     explorerFail: 'Could not open Explorer: {msg}', noSubgenres: 'No subgenres to apply.',
     genreWritten: 'Genre written: {name} → {genres}', genreFail: 'Could not write genre: {msg}',
+    genreOk: 'OK: subgenres into genre', genreOkNone: 'No visible OK row whose subgenre differs from the genre.',
+    genreOkStart: 'Writing subgenres into genre: {n} files.', genreOkDone: 'Genre from subgenres: {ok} written, {fail} failed.',
     genreSaved: 'Genre changed: {name} → {genre}', genreCleared: 'Genre cleared: {name}',
     mutagenOk: 'mutagen loaded', mutagenMissing: 'mutagen missing', mutagenUnknown: 'mutagen status unknown (old server)',
     serverOk: 'Server reachable, {mutagen}.{python}', serverStatus: 'Server responded with {status}.',
@@ -795,6 +800,7 @@ async function startAnalysis(onlyMarked, forceMode) {
   $('btnStart').disabled = true;
   $('btnMarked').disabled = true;
   if ($('btnInstruments')) $('btnInstruments').disabled = true;
+  if ($('btnGenreOk')) $('btnGenreOk').disabled = true;
   $('btnStop').disabled = false;
   $('progressSection').classList.add('visible');
   setConn('running');
@@ -816,6 +822,7 @@ async function startAnalysis(onlyMarked, forceMode) {
     $('btnStart').disabled = false;
     $('btnMarked').disabled = false;
     if ($('btnInstruments')) $('btnInstruments').disabled = false;
+    if ($('btnGenreOk')) $('btnGenreOk').disabled = false;
     $('btnStop').disabled = true;
     setConn('idle');
     return;
@@ -1137,6 +1144,7 @@ function stopAnalysis() {
   $('btnStart').disabled = false;
   $('btnMarked').disabled = false;
   if ($('btnInstruments')) $('btnInstruments').disabled = false;
+  if ($('btnGenreOk')) $('btnGenreOk').disabled = false;
   $('btnStop').disabled = true;
   setConn('idle');
   log(t('stopped'), 'warn');
@@ -1292,6 +1300,51 @@ async function confirmGenreDialog() {
     closeGenreDialog();
   } catch (e) {
     log(t('genreFail', {msg: e.message}), 'error');
+  }
+}
+
+async function applyGenreOk() {
+  if (running) return;
+  const rows = [...document.querySelectorAll('#resultsBody tr[data-fp]:not(.filter-hide)')].filter(row => {
+    if (row.dataset.status !== 'success') return false;
+    const sub = (row.dataset.subgenres || '').trim();
+    if (!sub) return false;
+    return tagsDiffer(cellText(row.querySelectorAll('td')[3]), sub);
+  });
+  if (!rows.length) { log(t('genreOkNone'), 'warn'); return; }
+  const btn = $('btnGenreOk');
+  if (btn) btn.disabled = true;
+  $('btnStart').disabled = true;
+  $('btnMarked').disabled = true;
+  if ($('btnInstruments')) $('btnInstruments').disabled = true;
+  log(t('genreOkStart', {n: rows.length}), 'info');
+  let ok = 0;
+  let fail = 0;
+  for (const row of rows) {
+    const fp = row.dataset.fp;
+    const sub = row.dataset.subgenres;
+    try {
+      const res = await fetch(`${TOOL_SERVER}/api/apply-genre`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filepath: fp, genre: sub, keep_status: true })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.status);
+      const cell = row.querySelectorAll('td')[3];
+      if (cell) cell.innerHTML = tagCellHtml(sub, 'genre');
+      ok++;
+    } catch (e) {
+      fail++;
+      log(t('genreFail', {msg: e.message}), 'error');
+    }
+  }
+  log(t('genreOkDone', {ok, fail}), fail ? 'warn' : 'success');
+  if (btn) btn.disabled = false;
+  if (!running) {
+    $('btnStart').disabled = false;
+    $('btnMarked').disabled = false;
+    if ($('btnInstruments')) $('btnInstruments').disabled = false;
   }
 }
 

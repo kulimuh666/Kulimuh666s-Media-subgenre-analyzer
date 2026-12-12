@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0065**: „OK: Subgenres ins Genre“ schreibt bei allen sichtbaren Zeilen mit Status OK die Subgenres ins Genre, wenn sie abweichen.
+
 **V.0064**: Eine gesperrte state.json bricht die Analyse nicht mehr ab.
 
 **V.0063**: Neben „Reihenfolge festhalten“ gibt es „Nur wenn Genre und Subgenre unterschiedlich“. Lauf, Filter und Konsole klappen über die Überschrift ein.
@@ -125,6 +127,8 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 ## English
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
+
+**V.0065**: "OK: subgenres into genre" writes the subgenres into the genre for every visible OK row when they differ.
 
 **V.0064**: A locked state.json no longer stops the analysis.
 
