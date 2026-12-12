@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kulimuh666's Media Subgenre Analyzer V.0068</title>
+<title>Kulimuh666's Media Subgenre Analyzer V.0069</title>
 <style>
 :root {
   --bg-primary: #0d1117;
@@ -381,7 +381,7 @@ body { padding-bottom: 52px; }
 
 <!-- Header -->
 <div class="header">
-  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0068</span></h1>
+  <h1>🎵 Kulimuh666's Media Subgenre Analyzer <span class="badge">V.0069</span></h1>
   <span class="badge">Hermes Bridge</span>
   <span class="badge" id="connStatus">⚪ disconnected</span>
   <a class="badge" href="settings.html" data-i18n="settings" onclick="return openPage('settings.html','analyzer-settings')">Einstellungen</a>
@@ -491,7 +491,7 @@ body { padding-bottom: 52px; }
       <span data-i18n="freezeOrder">Reihenfolge festhalten</span>
     </label>
     <label class="freeze-check" id="diffOnlyLabel">
-      <input type="checkbox" id="diffOnly" onchange="applyQuery()">
+      <input type="checkbox" id="diffOnly" onchange="saveDiffOnly(); applyQuery()">
       <span data-i18n="diffOnly">Nur wenn Genre und Subgenre unterschiedlich</span>
     </label>
     </div>
@@ -1555,6 +1555,16 @@ async function saveSettings() {
   }
 }
 
+function saveDiffOnly() {
+  const box = $('diffOnly');
+  if (box) localStorage.setItem('vdj.diffOnly', box.checked ? '1' : '0');
+}
+
+function restoreDiffOnly() {
+  const box = $('diffOnly');
+  if (box) box.checked = localStorage.getItem('vdj.diffOnly') === '1';
+}
+
 function restoreSettings() {
   const folder = localStorage.getItem('vdj.targetFolder');
   if (folder) $('targetFolder').value = folder;
@@ -1601,6 +1611,7 @@ async function doUpdate() {
 // Init
 log(t('appLoaded'), 'info');
 restoreSettings();
+restoreDiffOnly();
 restoreFolds();
 applyI18n();
 $('targetFolder').addEventListener('change', saveSettings);

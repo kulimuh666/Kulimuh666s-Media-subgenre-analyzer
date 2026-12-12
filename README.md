@@ -8,6 +8,8 @@
 
 Schreibt Subgenres und das Jahr in Audio- und Videodateien (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Die Dateien bleiben auf dem PC, der `start_gui.bat` startet. Hermes liefert nur die Einschätzung. Instrumente gehen nach Album Artist (TPE2), nicht nach User 1. YouTube-Kategorien bei MP4/MKV/WebM zählen nicht als Genre, damit die Dateien in der Query bleiben.
 
+**V.0069**: „Nur wenn Genre und Subgenre unterschiedlich“ bleibt nach dem Neuladen an.
+
 **V.0068**: „Markierte analysieren“ überspringt keine Datei, nur weil Komponist und Jahr schon stehen. Der Genre-Button nimmt angehakte Zeilen auch mit Status Übersprungen.
 
 **V.0067**: Dateien mit Komponist und Jahr werden nicht mehr übersprungen. Welche Zeilen die Analyse sieht, bestimmt der Filter.
@@ -133,6 +135,8 @@ Zeigt die Aktivität des Backends (Config-Load, Trackliste, Analyse).
 ## English
 
 Writes subgenres and the year into audio and video files (mp3, flac, m4a, mp4, aac, ogg, opus, mkv, webm). Files stay on the PC that starts `start_gui.bat`. Hermes only returns the judgement. Instruments go to album artist (TPE2). YouTube categories on MP4/MKV/WebM do not count as a genre, so those files stay in the query.
+
+**V.0069**: "Only when genre and subgenre differ" stays on after a reload.
 
 **V.0068**: "Analyze marked" does not skip a file just because composer and year are already set. The genre button also takes checked rows whose status is skipped.
 
